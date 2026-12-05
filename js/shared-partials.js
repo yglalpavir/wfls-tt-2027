@@ -21,6 +21,7 @@
         '            <li class="nav-item"><a href="committee.html" class="nav-link">赛事组委会</a></li>',
         '            <li class="nav-item"><a href="news.html" class="nav-link">资讯</a></li>',
         '            <li class="nav-item"><a href="enroll.html" class="nav-link">报名</a></li>',
+        '            <li class="nav-item nav-item-mobile-account"><a href="register.html" class="nav-link" id="navAccountMobile">登录 / 注册</a></li>',
         '        </ul>',
         '        <div class="nav-actions">',
         '            <button class="search-toggle" id="searchToggle" type="button" aria-label="搜索">',
@@ -106,10 +107,10 @@
     ].join('\n');
 
     var QR_MODAL_HTML = [
-        '<div class="modal-overlay" id="modalOverlay">',
+        '<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" aria-hidden="true">',
         '    <div class="modal-content glass-card">',
         '        <button class="modal-close" id="modalClose" type="button" aria-label="关闭">&times;</button>',
-        '        <h3>社团 QQ 群</h3>',
+        '        <h3 id="qrModalTitle">社团 QQ 群</h3>',
         '        <p>扫码加入社团 QQ 群，比赛通知与战报都会在这里发布。</p>',
         '        <div class="qr-image-wrapper">',
         '            <img src="https://yglalpavir.github.io/wfls-tt-club/Assets/images/qr-code.jpg" alt="社团 QQ 群二维码" class="qr-real-image" loading="lazy">',

@@ -1,0 +1,223 @@
+# Supabase 接入操作指南
+
+台账：**约 20 分钟**，全部在浏览器里点，不需要装任何东西。
+做完之后，报名、组队、代报三块功能才会真正生效；在此之前站点是可用的只读模式。
+
+> 站点：<https://yglalpavir.github.io/wfls-tt-2027/>
+> 涉及文件：`supabase/schema.sql`（整段执行一次）、`js/site-config.js`（填两个值）
+
+---
+
+## 第 0 步：先想清楚三件事（30 秒）
+
+| 决定 | 在哪改 | 默认 |
+|---|---|---|
+| 报名要不要限制「一人一号」 | `account_mode` = `public` / `beta` | `public`（一人一号） |
+| 用户忘记密码怎么办 | 注册页可填真实邮箱；`beta` 方便内测 | 让用户填邮箱最省事 |
+| 谁有组委会权限 | 手动把自己设为管理员（第 5 步） | 无管理员 |
+
+**关于「一人一号」的准确含义**（手稿里写的对外版/内测版）：
+
+- `public` 模式：同一个「真名 + 年级 + 班级」在**同一项目**里只能有一条有效报名。同一个人用两个邮箱注册，第二次报名会被拒。
+- `beta` 模式：放开这条检查，方便内测时一个人开多个号试流程。**正式报名开始前记得切回 `public`。**
+
+---
+
+## 第 1 步：建 Supabase 项目
+
+1. 打开 <https://supabase.com/dashboard>，用 GitHub 账号登录（免密）。
+2. **New project**：
+   - **Name**：`wfls-tt-2027`
+   - **Database Password**：点 Generate 生成一个，**存到密码管理器**（这个不是用户密码，是数据库超级密码；只在极少数运维场景用）
+   - **Region**：选 **Southeast Asia (Singapore)**，国内访问比美区快
+   - **Plan**：Free
+3. 等 1–2 分钟项目初始化完成。
+
+> Free 版限制：500 MB 数据库、5 万月活用户、项目**连续 7 天无请求会暂停**。
+> 你的报名只会有几十人、几百行数据，完全够用。真被暂停了，登录后台点一次 Restore 即可，数据不丢。
+
+---
+
+## 第 2 步：关掉「邮箱确认」（**必做，否则没人能登录**）
+
+Supabase 默认开启 **Confirm email**：注册后必须点邮件里的链接才能登录。
+但本项目用「用户名 → 合成邮箱」的方式登录（`xxx@players.wfls-tt-2027.invalid`），**这个地址收不到信**，
+所以开着它 = 所有人注册完都登不进去。
+
+1. 左侧栏 **Authentication** → **Sign In / Providers**（或旧版 **Providers**）
+2. 找到 **Email**，把 **Confirm email** 关掉
+3. **Save**
+
+（`Authentication → Rate Limits` 里可以顺便把注册速率调低，防刷。）
+
+---
+
+## 第 3 步：执行建表脚本
+
+1. 左侧栏 **SQL Editor** → **New query**。
+2. 打开仓库里的 [`supabase/schema.sql`](../supabase/schema.sql)，**整段**复制粘贴进去。
+3. 点 **Run**（或 `Ctrl+Enter`）。
+
+应该看到 `Success. No rows returned`。
+
+这个脚本会创建：
+
+| 对象 | 作用 |
+|---|---|
+| `config` | 单行配置，`account_mode` 就是一人一号开关 |
+| `profiles` | 账号资料（用户名、显示名、是否管理员） |
+| `entries` | 报名记录（单打 / 团体，真名+年级+班级+所属队伍） |
+| `teams` | 队伍（队名、队长、6 位邀请码） |
+| 9 个 `security definer` 函数 | 报名、建队、入队、退队、移除成员、代报、撤回、查权限 |
+| RLS 策略 + 列级授权 | 表只开放 `select`，所有写操作必须走函数 |
+| 注册触发器 | 新账号自动建 `profiles` 行 |
+
+### 脚本里已经帮你堵掉的四个坑
+
+写这份脚本时踩过、也已用真实 Postgres 验证修复，你不需要处理，但值得知道：
+
+1. **建队会直接报错**：邀请码原来用 `gen_random_bytes()`（pgcrypto 的函数），在 `set search_path = public` 的函数里解析不到 → 一建队就 `function gen_random_bytes(integer) does not exist`。已改为内置的 `gen_random_uuid()`。
+2. **任何登录用户都能把自己变成管理员**：`UPDATE` 的 RLS 策略 `using (auth.uid() = id)` 只限制「改自己那行」，`id` 不变就不会被拦，于是 `is_admin` 也能改。已用「列级授权只给 `display_name`」+ 触发器双保险封死。
+3. **管理员永远建不出来**：第一版触发器把 SQL Editor 的提权也挡了。改成按「请求里有没有用户 JWT」判断：SQL Editor / service_role 放行，前端 API 必须现任管理员。
+4. **重复报名提示错了原因**：先查同名同班再查本人已报名，返回的是 `duplicate_name`。已调换顺序。
+
+---
+
+## 第 4 步：拿到两个公开值
+
+左侧栏 **Project Settings**（齿轮）→ **API**：
+
+| 要复制的 | 长什么样 | 安全性 |
+|---|---|---|
+| **Project URL** | `https://abcdefghijkl.supabase.co` | 公开 |
+| **anon public** | `eyJhbGciOi...`（很长的 JWT） | **公开**，可以进仓库 |
+
+⚠ 同一页还有一个 **`service_role` secret** —— 它**绕过所有 RLS**，等于数据库管理员。
+它**只能**放在你本机的 `.env` 里（导出报名名单时用），**绝不能**写进 `js/site-config.js`、不能提交、不能发群里。
+
+---
+
+## 第 5 步：填进站点
+
+编辑 `js/site-config.js` 顶部的两行：
+
+```js
+window.SITE_CONFIG = {
+    SUPABASE_URL: 'https://abcdefghijkl.supabase.co',
+    SUPABASE_ANON_KEY: 'eyJhbGciOi...',
+    ...
+```
+
+提交推送即可（或者告诉我，我来改并部署）：
+
+```bash
+git add js/site-config.js && git commit -m "chore: 接入 Supabase 账号服务" && git push
+```
+
+1–2 分钟后线上生效。**验证方法**：打开 <https://yglalpavir.github.io/wfls-tt-2027/register.html>，
+看到的应该是**登录/注册表单**（而不是「账号功能暂未开放」）。
+
+---
+
+## 第 6 步：把自己设为管理员
+
+报名、组队现在就能用了。但**代报控制台**（`admin.html`）需要管理员身份。
+
+1. 先去 <https://yglalpavir.github.io/wfls-tt-2027/register.html> **注册一个账号**（比如用户名 `admin`）。
+2. 回到 Supabase **SQL Editor**，执行（常用运维 SQL 都已收进 [`supabase/admin-queries.sql`](../supabase/admin-queries.sql)，含改模式、查名单、更正报名）：
+
+```sql
+update public.profiles set is_admin = true where username = 'admin';
+```
+
+3. 重新登录该账号，访问 `/admin.html`，应该能看到「代报一条报名」表单。
+
+> 想把别人也设为管理员，把 `username` 换掉再执行一次。
+> 取消管理员：`set is_admin = false`。
+
+---
+
+## 第 7 步：跑一遍验收（5 分钟）
+
+依次做，每步都该符合预期：
+
+| # | 操作 | 预期 |
+|---|---|---|
+| 1 | 注册 A 账号，单打报「张三 / 高二 / 高二1班」 | 成功；`/entrants.html` 能看到张三 |
+| 2 | 再点一次提交单打 | 提示「你已报过单打」 |
+| 3 | 注册 B 账号，单打报「张三 / 高二 / 高二1班」 | 提示「这位同学（同名同班）已经报过名了」 |
+| 4 | B 改报「李四」 | 成功 |
+| 5 | B 在「团体」页建队「高二1班一队」 | 成功，页面显示 6 位邀请码 |
+| 6 | 注册 C、D、E 账号，用邀请码入队 | C、D 成功；E 提示「这支队伍已满 4 人」 |
+| 7 | B（队长）移除 C | 成功，C 可以再入别的队 |
+| 8 | D（非队长）尝试移除别人 | 没有移除按钮；即便直接调接口也返回「只有队长可以移除队员」 |
+| 9 | 用管理员账号进 `/admin.html` 代报「王五」 | 成功，王五出现在报名表 |
+| 10 | 用普通账号访问 `/admin.html` | 显示「当前账号没有组委会权限」 |
+
+第 3 步如果**没有**拦住，说明 `account_mode` 是 `beta`，改回 `public`：
+
+```sql
+update public.config set value = '"public"'::jsonb where key = 'account_mode';
+```
+
+---
+
+## 第 8 步：导出名单到站点（对战用）
+
+线上报名存在 Supabase，**晋级图/积分表用的还是仓库里的 `data/entrants.json`**。报名截止后导出一次：
+
+1. 本机仓库根目录建 `.env`（**已在 .gitignore 里，不会入库**）：
+
+```
+SUPABASE_URL=https://abcdefghijkl.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi...（service_role，不是 anon）
+```
+
+2. 运行：
+
+```bash
+python tools/export_entries.py
+python tools/build_derived.py
+python tools/validate.py
+```
+
+3. 提交 `data/` 的改动。页面上报名表会显示「名单快照：<日期>」。
+
+> `export_entries.py --check` 只比较不写盘，可以用来确认线上和仓库是否一致。
+
+---
+
+## 常见问题
+
+**Q：注册后登录不上，提示「还没有通过邮箱验证」？**
+A：多半是 Supabase 默认开了**邮箱确认**，而我们的用户名打的是合成邮箱（`xxx@players.wfls-tt-2027.invalid`），确认邮件永远收不到。
+回到第 2 步把 **Confirm email** 关掉。这是本项目必须改的默认设置，否则没人能登录。
+
+**Q：用户忘记密码？**
+A：注册时留了真实邮箱的，可以在后台 **Authentication → Users** 里给他发重置邮件。
+没留的，让用户重新注册一个账号──只要 `public` 模式下真名+班级没重复，旧报名记录不会冲突；或者组委会在控制台代报。
+
+**Q：项目被暂停了（7 天没请求）？**
+A：登录后台点 Restore，几分钟恢复，数据不丢。比赛期间每天有人访问就不会触发。
+
+**Q：能不能不用 Supabase？**
+A：可以退回纯只读模式：把 `js/site-config.js` 的两个值清空，报名页就会显示「通过 QQ 群找组委会代报」，其余页面完全正常。这是刻意的降级设计。
+
+**Q：报名改了真名/班级怎么纠正？**
+A：现在没有自助改真名的入口（避免冒名）。让组委会在 `/admin.html` 移除旧记录、代报一条正确的。
+
+---
+
+## 安全边界（值得知道的一页）
+
+| 数据 | 谁能读 | 谁能写 |
+|---|---|---|
+| 报名表 `entries` | 任何人（含未登录） | 只能通过函数；本人只能撤回自己的 |
+| 队伍 `teams` | 任何人 | 只能通过函数；队长可管理本队 |
+| 账号资料 `profiles` | 任何人（只有用户名/显示名） | 本人只能改显示名 |
+| 邀请码 | 任何人可读 `teams.invite_code` | 建队时生成 |
+
+**已知取舍**：`teams` 表对所有人可读，意味着**任何人拿到队名也能看到邀请码**，可以挤进别人的队伍。
+在校园赛的规模下（几十人、实名报名表本来就是公开的）这是可接受的；真要收紧，把 `invite_code` 改成只对队长可读的视图即可——需要时我可以加。
+
+**没有做的事**：短信/邮箱验证、图形验证码、限流。如果担心有人刷报名，在 Supabase **Authentication → Rate Limits** 里把注册速率调低即可。

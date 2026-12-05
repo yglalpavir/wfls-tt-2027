@@ -116,7 +116,14 @@ const TT_AUTH = (function () {
             email: usernameToEmail(username),
             password: String(password || '')
         });
-        if (error) return { ok: false, code: 'login_failed' };
+        if (error) {
+            // 合成邮箱收不到确认信：项目若开着「Confirm email」，注册后永远登录不上。
+            // 这种情况必须给出准确原因，否则用户只会看到「用户名或密码不正确」而反复重试。
+            if (/email not confirmed/i.test(error.message || '')) {
+                return { ok: false, code: 'email_not_confirmed' };
+            }
+            return { ok: false, code: 'login_failed' };
+        }
         cacheSession(data.session);
         return { ok: true, session: getSession() };
     }

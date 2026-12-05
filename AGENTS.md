@@ -57,6 +57,20 @@ python tools/record_result.py <场次号> <胜者> 3-0 --walkover    # 弃权
 - 数据源取不到时**整块安静隐藏**，不显示技术错误；「找组委会代报」是业务动作，不是报错兜底
 - 维护页（`admin.html`）可以写具体操作，但必须 `noindex` 且不进导航 / 页脚 / sitemap
 
+## 账号（Supabase）
+
+- `supabase/schema.sql` 是唯一建表入口；改完**必须**用真实 Postgres 验一遍：
+  `node tools/test_schema.mjs`（26 项，含 RLS 与提权攻击）、`node tools/test_admin_queries.mjs`
+- 所有写操作走 `security definer` 函数；表只开放 `select`，`entries` 允许本人 delete
+- **`profiles` 只授予 `display_name` 列级更新**，且触发器 `guard_profile_columns` 拦 `is_admin` 变更。
+  只靠 `using (auth.uid() = id)` 的 RLS 策略挡不住提权——UPDATE 策略的 USING 兼作 WITH CHECK，
+  而 `id` 不变，等于允许改自己那行的任意列
+- 触发器按「请求里有没有 `request.jwt.claim.sub`」区分 API 与 SQL Editor；
+  若改成只认 `service_role`，SQL Editor 里提升管理员会被自己挡住，永远建不出管理员
+- 邀请码用 `gen_random_uuid()`，**不要**用 pgcrypto 的 `gen_random_bytes()`——
+  在 `set search_path = public` 的函数里解析不到，会让建队直接报错
+- 项目必须关掉 **Confirm email**：用户名映射成 `@players.wfls-tt-2027.invalid` 合成邮箱，收不到信
+
 ## 生成物的坑
 
 1. `standings.json` / `draws.json` / `news/index.json` / `news/search.json` 全是生成物，手改会被 `--check` 拦下

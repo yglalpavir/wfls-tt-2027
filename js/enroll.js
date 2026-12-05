@@ -23,6 +23,7 @@ const TT_ENROLL = (function () {
         weak_password: '密码至少 8 位。',
         login_failed: '用户名或密码不正确。',
         signup_failed: '注册没有成功，请稍后再试，或联系组委会。',
+        email_not_confirmed: '这个账号还没有通过邮箱验证，暂时无法登录。请联系组委会处理。',
         not_admin: '当前账号没有组委会权限。',
         offline: '账号服务暂时不可用，可以先联系组委会代报。',
         network: '网络不太稳定，请稍后再试。',
@@ -129,7 +130,7 @@ const TT_ENROLL = (function () {
             const res = await TT_AUTH.register(u, p, d, e);
             if (res.ok) {
                 if (res.needConfirm) {
-                    setMsg(regMsg, '注册成功，请用刚才的用户名与密码登录。', 'ok');
+                    setMsg(regMsg, '账号已创建，但还需要邮箱验证才能登录。请联系组委会完成验证。', 'ok');
                 } else {
                     setMsg(regMsg, '注册成功，正在进入报名…', 'ok');
                     setTimeout(() => location.reload(), 500);

@@ -1,0 +1,8 @@
+﻿{
+  "name": "wfls-tt-2027-tools",
+  "private": true,
+  "description": "本地校验用的工具依赖（不入部署产物）",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}

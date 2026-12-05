@@ -6,6 +6,10 @@
 
 -- ---------- 基础表 ----------
 
+-- 注意：邀请码用 gen_random_uuid()（PostgreSQL 13+ 内置），不用 pgcrypto 的
+-- gen_random_bytes()——后者在 set search_path = public 的函数里解析不到外网函数，
+-- 会导致 create_team 直接报 "function gen_random_bytes(integer) does not exist"。
+
 create table if not exists public.config (
     key   text primary key,
     value jsonb not null default '{}'::jsonb
@@ -87,6 +91,34 @@ create trigger on_auth_user_created
     after insert on auth.users
     for each row execute function public.handle_new_user();
 
+-- 兜底：通过 API（带 JWT 的 end user）不能给自己或别人改 is_admin。
+-- 判据用「请求里有没有 JWT subject」：
+--   * 有 JWT   → 走的是 PostgREST（anon / authenticated），必须是现任管理员才行；
+--   * 无 JWT   → SQL Editor（postgres）/ service_role / 触发器内部，属于运维操作，放行。
+-- 早先写成只认 service_role，会把 SQL Editor 里提升管理员的操作也挡掉，导致永远建不出管理员。
+create or replace function public.guard_profile_columns() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+    v_jwt_sub text := nullif(current_setting('request.jwt.claim.sub', true), '');
+begin
+    if new.id is distinct from old.id or new.username is distinct from old.username then
+        raise exception 'profiles.id / username 不可修改'
+            using errcode = '42501';
+    end if;
+    if new.is_admin is distinct from old.is_admin and v_jwt_sub is not null then
+        if not public.is_admin() then
+            raise exception 'profiles.is_admin 只能由管理员修改'
+                using errcode = '42501';
+        end if;
+    end if;
+    return new;
+end $$;
+
+drop trigger if exists guard_profile_columns on public.profiles;
+create trigger guard_profile_columns
+    before update on public.profiles
+    for each row execute function public.guard_profile_columns();
+
 -- ---------- 报名 / 组队 RPC ----------
 
 -- 单打报名 / 组委会代报（user_id 为空即代报）
@@ -105,6 +137,9 @@ begin
     if coalesce(trim(p_real_name), '') = '' or coalesce(trim(p_grade), '') = '' or coalesce(trim(p_class_name), '') = '' then
         return jsonb_build_object('ok', false, 'code', 'incomplete');
     end if;
+    if exists (select 1 from public.entries where event = 'singles' and status = 'confirmed' and user_id = v_uid) then
+        return jsonb_build_object('ok', false, 'code', 'already_enrolled');
+    end if;
     -- 对外版：同一真名 + 年级 + 班级 只允许一条有效单打报名
     if v_mode = 'public' and exists (
         select 1 from public.entries
@@ -114,9 +149,6 @@ begin
            and class_name = trim(p_class_name)
     ) then
         return jsonb_build_object('ok', false, 'code', 'duplicate_name');
-    end if;
-    if exists (select 1 from public.entries where event = 'singles' and status = 'confirmed' and user_id = v_uid) then
-        return jsonb_build_object('ok', false, 'code', 'already_enrolled');
     end if;
 
     insert into public.entries (user_id, source, event, real_name, grade, class_name, club_uid)
@@ -143,7 +175,8 @@ begin
     end if;
 
     loop
-        v_code := upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 6));
+        -- 6 位十六进制邀请码；gen_random_uuid() 是 PostgreSQL 13+ 内置函数，不依赖扩展
+        v_code := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
         exit when not exists (select 1 from public.teams where invite_code = v_code);
     end loop;
 
@@ -311,11 +344,17 @@ alter table public.teams    enable row level security;
 drop policy if exists config_read on public.config;
 create policy config_read on public.config for select using (true);
 
--- profiles：公开只读（报名表要显示真名），本人可改自己的昵称
+-- profiles：公开只读（报名表要显示真名），本人只可改 display_name
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles for select using (true);
 drop policy if exists profiles_update_self on public.profiles;
 create policy profiles_update_self on public.profiles for update using (auth.uid() = id);
+
+-- ⚠ 只靠上面那条 RLS 策略是不够的：UPDATE 策略的 USING 表达式默认也充当 WITH CHECK，
+--   而 id 不会变，于是「只能改自己那行」变成了「能改自己那行的任意列」——包括 is_admin。
+--   这里再加两道闸：列级授权（只给 display_name）+ 触发器（兜住已被授予整表更新的环境）。
+revoke update on public.profiles from anon, authenticated;
+grant update (display_name) on public.profiles to authenticated;
 
 -- entries：公开只读（报名表 / 队伍名单），写入只能走上面的 security definer 函数
 drop policy if exists entries_read on public.entries;

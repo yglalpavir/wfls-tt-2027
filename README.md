@@ -68,3 +68,21 @@ docs/            机器人规格与操作手册
 `js/site-config.js` 里填 `SUPABASE_URL` 与 `SUPABASE_ANON_KEY` 后登录/报名生效；
 留空时站点进入只读模式——报名页提示通过 QQ 群找组委会代报，其余页面完全不受影响。
 `supabase/schema.sql` 在 Supabase 的 SQL Editor 里整段执行一次即可建表、策略与函数。
+
+**逐步操作见 [`docs/tech/supabase-setup.md`](docs/tech/supabase-setup.md)。**
+其中「关掉 Confirm email」是必做项——本项目用「用户名 → 合成邮箱」登录，那个地址收不到确认信。
+
+常用运维 SQL（设管理员、切一人一号模式、更正报名）在 `supabase/admin-queries.sql`。
+
+### 校验数据库脚本
+
+改过 `supabase/*.sql` 之后，用真实 Postgres（PGlite / WASM，无需装数据库）跑一遍：
+
+```bash
+npm install                 # 只装 @electric-sql/pglite（本地用，不入部署产物）
+node tools/test_schema.mjs          # 建表 + 报名/组队/代报/提权 共 26 项
+node tools/test_admin_queries.mjs   # admin-queries.sql 里每条语句可执行
+```
+
+`test_schema.mjs` 会在沙盒里重建 `auth.users`/`auth.uid`/RLS 角色，原样执行 `schema.sql`，
+然后模拟多人并发报名、组队满员、非队长移除、普通账号提权等场景。

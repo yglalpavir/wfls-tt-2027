@@ -189,6 +189,50 @@ function initNav() {
     }, { passive: true });
 }
 
+/* ---------- 滚动进入动效 ---------- */
+
+let _revealObserver = null;
+let _revealTimer = null;
+
+function revealTargets(root) {
+    if (!_revealObserver) return;
+    const scope = root && root.querySelectorAll ? root : document;
+    const selector = [
+        '.section-header',
+        '.home-hl-item',
+        '.news-card',
+        '.competitions-card',
+        '.tt-team-card',
+        '.tt-committee-card',
+        '.tt-standings-card'
+    ].join(',');
+    scope.querySelectorAll(selector).forEach((el, i) => {
+        if (el.dataset.reveal === '1') return;
+        el.dataset.reveal = '1';
+        el.style.setProperty('--reveal-delay', Math.min(i * 35, 140) + 'ms');
+        el.classList.add('reveal');
+        _revealObserver.observe(el);
+    });
+}
+
+function initReveal() {
+    if (_revealObserver || !('IntersectionObserver' in window)) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    _revealObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-visible');
+            _revealObserver.unobserve(entry.target);
+        });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    revealTargets(document);
+    const mo = new MutationObserver(() => {
+        clearTimeout(_revealTimer);
+        _revealTimer = setTimeout(() => revealTargets(document), 90);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+}
+
 /* ---------- 导航高亮 ---------- */
 
 const NAV_ALIAS = {
@@ -317,34 +361,43 @@ function initQrModal() {
     const overlay = document.getElementById('modalOverlay');
     if (!overlay) return;
     const closeBtn = document.getElementById('modalClose');
-    const close = () => { overlay.classList.remove('active'); document.body.style.overflow = ''; };
+    let lastFocus = null;
+    const setOpen = (on) => {
+        overlay.classList.toggle('active', on);
+        overlay.setAttribute('aria-hidden', on ? 'false' : 'true');
+        document.body.style.overflow = on ? 'hidden' : '';
+        if (on) {
+            lastFocus = document.activeElement;
+            setTimeout(() => { if (closeBtn) closeBtn.focus(); }, 80);
+        } else if (lastFocus && typeof lastFocus.focus === 'function') {
+            lastFocus.focus();
+            lastFocus = null;
+        }
+    };
     document.querySelectorAll('[data-qr-open]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            overlay.classList.add('active');
-            document.body.style.overflow = 'hidden';
-        });
+        btn.addEventListener('click', () => setOpen(true));
     });
-    if (closeBtn) closeBtn.addEventListener('click', close);
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+    overlay.addEventListener('click', e => { if (e.target === overlay) setOpen(false); });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && overlay.classList.contains('active')) setOpen(false);
+    });
 }
 
 /* ---------- 账号状态（导航右侧）---------- */
 
 function setNavAccount(session) {
-    const el = document.getElementById('navAccount');
-    if (!el) return;
-    if (session && (session.name || session.username)) {
-        el.textContent = session.name || session.username;
-        el.href = 'enroll.html';
-        el.classList.add('is-signed-in');
-        el.setAttribute('title', '已登录，点击进入报名');
-    } else {
-        el.textContent = '登录 / 注册';
-        el.href = 'register.html';
-        el.classList.remove('is-signed-in');
-        el.removeAttribute('title');
-    }
+    const signed = !!(session && (session.name || session.username));
+    const label = signed ? (session.name || session.username) : '登录 / 注册';
+    const href = signed ? 'enroll.html' : 'register.html';
+    [document.getElementById('navAccount'), document.getElementById('navAccountMobile')].forEach(el => {
+        if (!el) return;
+        el.textContent = label;
+        el.href = href;
+        el.classList.toggle('is-signed-in', signed);
+        if (signed) el.setAttribute('title', '已登录，点击进入报名');
+        else el.removeAttribute('title');
+    });
 }
 
 /* ---------- 统一启动 ---------- */
@@ -354,6 +407,7 @@ function initCommon() {
     initNav();
     initSearch();
     initQrModal();
+    initReveal();
     highlightNavByPath();
     setNavAccount(window.TT_AUTH && window.TT_AUTH.getSession ? window.TT_AUTH.getSession() : null);
 }
