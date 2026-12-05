@@ -61,6 +61,10 @@ python tools/record_result.py <场次号> <胜者> 3-0 --walkover    # 弃权
 
 - `supabase/schema.sql` 是唯一建表入口；改完**必须**用真实 Postgres 验一遍：
   `node tools/test_schema.mjs`（26 项，含 RLS 与提权攻击）、`node tools/test_admin_queries.mjs`
+- **脚本自带表级授权，不要依赖 Supabase 建项目时的「Expose new tables to the Data API」开关**：
+  那项关着时新表不会授权给 anon/authenticated，报名表会 `permission denied`。
+  脚本只 `grant select`，并 `revoke` 所有写权限——写操作只能走 `security definer` 函数。
+  测试台故意**不**模拟自动授权，就是为了保证这个不变量
 - 所有写操作走 `security definer` 函数；表只开放 `select`，`entries` 允许本人 delete
 - **`profiles` 只授予 `display_name` 列级更新**，且触发器 `guard_profile_columns` 拦 `is_admin` 变更。
   只靠 `using (auth.uid() = id)` 的 RLS 策略挡不住提权——UPDATE 策略的 USING 兼作 WITH CHECK，

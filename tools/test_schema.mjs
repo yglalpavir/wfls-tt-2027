@@ -33,10 +33,6 @@ await db.exec(`
     create role service_role;
     grant usage on schema auth to anon, authenticated, service_role;
     grant usage on schema public to anon, authenticated, service_role;
-    -- Supabase 默认给 anon/authenticated 授予 public 全部表权限（再靠 RLS 拦行）。
-    -- 对齐真实环境，否则表级权限会先于 RLS 报 permission denied，掩盖真错误。
-    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-    alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
     create or replace function auth.role() returns text
     language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'anon') $$;
 `);

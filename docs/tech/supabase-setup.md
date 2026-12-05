@@ -31,13 +31,26 @@
 
 ## 第 1 步：建 Supabase 项目
 
-1. 打开 <https://supabase.com/dashboard>，用 GitHub 账号登录（免密）。
-2. **New project**：
-   - **Name**：`wfls-tt-2027`
-   - **Database Password**：点 Generate，**存到密码管理器**（这是数据库超级密码，不是用户密码）
-   - **Region**：**Southeast Asia (Singapore)**，国内比美区快
-   - **Plan**：Free
-3. 等 1–2 分钟初始化完成。
+打开 <https://supabase.com/dashboard>，用 GitHub 账号登录（免密）→ **New project**。
+
+对着表单逐项填：
+
+| 表单项 | 选什么 | 说明 |
+|---|---|---|
+| **Organization** | 保持默认（`wfls-tt-club FREE`） | 免费组织，够用 |
+| **GitHub (optional)** | **不要点 Connect** | 那是「用 GitHub 仓库管 schema」的协作功能。我们的 schema 是手工粘进 SQL Editor 的，接了反而多一个可能覆盖你改动的来源 |
+| **Project name** | `wfls-tt-2027` | |
+| **Database password** | 点 **Generate a password**，**立刻存进密码管理器** | 这是**数据库超级密码**，不是学生登录用的密码；后面几乎用不到，但丢了很麻烦 |
+| **Region** | **Asia-Pacific** → 有子选项就选 **Singapore** | 国内访问比 Americas 快明显；截图里默认勾的是 Americas（那只是 Supabase 的全局推荐，不是对你最优） |
+| **Expose new tables in the public schema to the Data API** | **勾上**（更省事） | 见下方说明——不勾也能用 |
+| **Enable RLS on new tables automatically** | **勾上** | 我们的脚本本来就会逐表 `enable row level security`，勾上是双保险 |
+
+然后点 **Create new project**，等 1–2 分钟初始化。
+
+> **关于那两个勾选框**：`schema.sql` 已经自己写了表级授权（只给 `select`）和 RLS，
+> 所以**勾不勾都能正常工作**——这一点是用「不自动授权」的环境实测过的（26 项全过）。
+> 勾上只是让默认行为和脚本一致，少一层困惑。
+> 如果你习惯把这两个都关掉，也完全可以，脚本不依赖它们。
 
 > Free 版：500 MB 数据库、5 万月活、**连续 7 天无请求会暂停**。
 > 你的规模（几十人、几百行）完全够用。真被暂停，后台点一次 Restore 即可，数据不丢。
@@ -78,7 +91,7 @@ Supabase 默认开启 **Confirm email**：注册后必须点邮件里的链接�
 | RLS 策略 + 列级授权 | 表只开放 `select`，所有写操作必须走函数 |
 | 注册触发器 | 新账号自动建 `profiles` 行 |
 
-### 脚本里已经帮你堵掉的四个坑
+### 脚本里已经帮你堵掉的五个坑
 
 写这份脚本时踩过、也已用真实 Postgres 验证修复，你不需要处理，但值得知道：
 
@@ -86,6 +99,7 @@ Supabase 默认开启 **Confirm email**：注册后必须点邮件里的链接�
 2. **任何登录用户都能把自己变成管理员**：`UPDATE` 的 RLS 策略 `using (auth.uid() = id)` 只限制「改自己那行」，`id` 不变就不会被拦，于是 `is_admin` 也能改。已用「列级授权只给 `display_name`」+ 触发器双保险封死。
 3. **管理员永远建不出来**：第一版触发器把 SQL Editor 的提权也挡了。改成按「请求里有没有用户 JWT」判断：SQL Editor / service_role 放行，前端 API 必须现任管理员。
 4. **重复报名提示错了原因**：先查同名同班再查本人已报名，返回的是 `duplicate_name`。已调换顺序。
+5. **表读不出来**：原先依赖 Supabase 建项目时的「Expose new tables to the Data API」自动授权；那个开关关着时，报名表/队伍列表会 `permission denied`。已改为脚本内显式 `grant select`，并收回所有写权限（写入只能走函数）。
 
 ---
 

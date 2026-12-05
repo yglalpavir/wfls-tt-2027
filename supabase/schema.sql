@@ -333,6 +333,19 @@ begin
     return jsonb_build_object('ok', true);
 end $$;
 
+-- ---------- 表级授权 ----------
+-- ⚠ 不能依赖建项目时的「Expose new tables in the public schema to the Data API」开关：
+--   那个开关关着时，新表不会自动授权给 anon/authenticated，报名表/队伍列表会读不出来。
+--   这里显式授权，让脚本在任何项目设置下行为一致。
+--   只授予 SELECT；所有写操作都走下面的 security definer 函数（以属主身份运行，不受此限制）。
+
+grant select on public.config, public.profiles, public.entries, public.teams to anon, authenticated;
+-- 写权限一律收回：即便项目设置把整表权限都给了 anon，也只能读。
+revoke insert, update, delete on public.config, public.entries, public.teams from anon, authenticated;
+revoke insert, delete on public.profiles from anon, authenticated;
+revoke update on public.profiles from anon, authenticated;
+grant update (display_name) on public.profiles to authenticated;
+
 -- ---------- RLS ----------
 
 alter table public.config   enable row level security;
@@ -352,15 +365,13 @@ create policy profiles_update_self on public.profiles for update using (auth.uid
 
 -- ⚠ 只靠上面那条 RLS 策略是不够的：UPDATE 策略的 USING 表达式默认也充当 WITH CHECK，
 --   而 id 不会变，于是「只能改自己那行」变成了「能改自己那行的任意列」——包括 is_admin。
---   这里再加两道闸：列级授权（只给 display_name）+ 触发器（兜住已被授予整表更新的环境）。
-revoke update on public.profiles from anon, authenticated;
-grant update (display_name) on public.profiles to authenticated;
+--   上面的列级授权（只给 display_name）是主闸，触发器 guard_profile_columns 是第二道闸。
 
 -- entries：公开只读（报名表 / 队伍名单），写入只能走上面的 security definer 函数
 drop policy if exists entries_read on public.entries;
 create policy entries_read on public.entries for select using (true);
+-- 撤回是「软撤回」（status = withdrawn），不走 DELETE；这里不留 delete 策略，避免误以为可直接删
 drop policy if exists entries_delete_self on public.entries;
-create policy entries_delete_self on public.entries for delete using (auth.uid() = user_id);
 
 -- teams：公开只读
 drop policy if exists teams_read on public.teams;

@@ -18,8 +18,6 @@ await db.exec(`
     create role anon; create role authenticated; create role service_role;
     grant usage on schema auth to anon, authenticated, service_role;
     grant usage on schema public to anon, authenticated, service_role;
-    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-    alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `);
 
 await db.exec(readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8'));
