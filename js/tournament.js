@@ -108,13 +108,16 @@ function ttWindow(key, fallback) {
 function ttScoreHtml(result) {
     if (!result) return '';
     const cls = result.walkover ? 'tt-score is-walkover' : 'tt-score';
-    const label = result.walkover ? result.score + '（弃权）' : result.score;
+    // 归档数据（主站迁移）的比分是多盘累加，不是五局三胜的局分，用「盘」标注避免误读
+    const suffix = result.units === 'boards' ? ' 盘' : '';
+    const label = result.walkover ? result.score + '（弃权）' : result.score + suffix;
     return '<span class="' + cls + '">' + escapeHtml(label) + '</span>';
 }
 
 function ttGamesText(result) {
     if (!result) return '';
     if (result.walkover) return '对手弃权';
+    if (!(result.games || []).length) return '';   // 归档数据没有逐局比分，整段留空
     return (result.games || []).join(' · ');
 }
 
@@ -134,17 +137,22 @@ function ttStatusBadge(match) {
 
 function ttNamesLine(match, result) {
     const names = match.competitors || ['', ''];
+    const uidOf = (name) => {
+        const e = ((TT.state.entrants && TT.state.entrants.entries) || [])
+            .find(x => x.realName === name);
+        return e ? e.clubUid : null;
+    };
     if (!result) {
-        return '<span class="tt-vs">' + escapeHtml(names[0] || '待定') + '</span>' +
+        return '<span class="tt-vs">' + playerNameHtml(names[0] || '待定', uidOf(names[0]), 'tt-player-link') + '</span>' +
             '<span class="tt-vs-sep">vs</span>' +
-            '<span class="tt-vs">' + escapeHtml(names[1] || '待定') + '</span>';
+            '<span class="tt-vs">' + playerNameHtml(names[1] || '待定', uidOf(names[1]), 'tt-player-link') + '</span>';
     }
     const winnerFirst = result.winner === names[0];
-    const w = escapeHtml(result.winner);
-    const l = escapeHtml(winnerFirst ? names[1] : names[0]);
-    return '<span class="tt-vs tt-win">' + w + '</span>' +
+    const wName = result.winner;
+    const lName = winnerFirst ? names[1] : names[0];
+    return '<span class="tt-vs tt-win">' + playerNameHtml(wName, uidOf(wName), 'tt-player-link') + '</span>' +
         '<span class="tt-vs-sep">vs</span>' +
-        '<span class="tt-vs tt-lose">' + l + '</span>';
+        '<span class="tt-vs tt-lose">' + playerNameHtml(lName, uidOf(lName), 'tt-player-link') + '</span>';
 }
 
 function ttMatchMeta(match) {
@@ -183,6 +191,7 @@ function ttRenderResultsBlock(host, opts) {
 
     let shown = 0;
     const sections = groups.map(g => {
+        if (!g.rows.length) return '';
         const title = '第 ' + (g.day ? g.day + ' 比赛日' : '比赛日') + ' · ' + formatDateWithWeek(g.date);
         const items = g.rows.map(r => {
             const m = ttMatchById(r.scheduleId) || { competitors: [r.winner, r.loser] };
@@ -246,6 +255,12 @@ function ttRenderUpcomingBlock(host, opts) {
     const limitDays = (opts && opts.days) || cfg.days || 3;
     const initial = (opts && opts.initial) || cfg.initial || 6;
     const upcoming = ttUpcomingDays(limitDays);
+    // 归档赛事：赛程前瞻没有意义，直接说明已结束
+    if (TT.state.tournament && TT.state.tournament.archive) {
+        host.innerHTML = '<div class="tt-empty"><i class="fa-solid fa-flag-checkered"></i>' +
+            '<p>本届赛事已结束，全部比分可在「比赛结果」与「个人赛 / 团体赛」页查看。</p></div>';
+        return;
+    }
     const groups = upcoming.list;
 
     if (upcoming.ended) {
@@ -539,6 +554,7 @@ function ttRenderEntrants(host, opts) {
         host.innerHTML = '<div class="tt-empty"><p>报名名单还没有公布。</p></div>';
         return;
     }
+    const linked = list.filter(e => e.clubUid).length;
     const exportNote = (data && data.exportedAt)
         ? '名单快照：' + formatDate(data.exportedAt) : '';
     host.innerHTML =
@@ -547,14 +563,19 @@ function ttRenderEntrants(host, opts) {
         '<th scope="col">班级</th><th scope="col">项目</th><th scope="col">队伍</th></tr></thead><tbody>' +
         list.map((e, i) => '<tr>' +
             '<td class="tt-rank">' + (e.seed || i + 1) + '</td>' +
-            '<td class="tt-name">' + escapeHtml(e.realName || '') + '</td>' +
+            '<td class="tt-name">' + playerNameHtml(e.realName, e.clubUid, 'tt-player-link') + '</td>' +
             '<td>' + escapeHtml(e.grade || '') + '</td>' +
             '<td>' + escapeHtml(e.className || '') + '</td>' +
             '<td><span class="tt-type-pill">' + escapeHtml(ttEventLabel(e.event)) + '</span></td>' +
             '<td>' + escapeHtml(e.teamName || '—') + '</td>' +
             '</tr>').join('') +
         '</tbody></table></div>' +
-        (exportNote ? '<p class="tt-table-note">' + escapeHtml(exportNote) + '</p>' : '');
+        '<p class="tt-table-note">' +
+        (exportNote ? escapeHtml(exportNote) + ' · ' : '') +
+        (linked
+            ? '点姓名可查看 TA 在<a href="' + safeUrl(clubRankingUrl()) + '" target="_blank" rel="noopener">社团积分榜</a>上的档案与战绩'
+            : '') +
+        '</p>';
 }
 
 function ttRenderTeams(host) {
@@ -573,7 +594,7 @@ function ttRenderTeams(host) {
         const t = byTeam[k];
         return '<div class="tt-team-card">' +
             '<h4>' + escapeHtml(t.name) + '</h4>' +
-            '<ul>' + t.members.map(m => '<li><span class="tt-team-name">' + escapeHtml(m.realName) + '</span>' +
+            '<ul>' + t.members.map(m => '<li><span class="tt-team-name">' + playerNameHtml(m.realName, m.clubUid, 'tt-player-link') + '</span>' +
                 '<span class="tt-team-meta">' + escapeHtml([m.grade, m.className].filter(Boolean).join(' ')) + '</span></li>').join('') +
             '</ul></div>';
     }).join('') + '</div>';
@@ -652,6 +673,48 @@ function ttBindExpand(root) {
     });
 }
 
+/* ---------------- 首页：文案（按归档/进行中切换） ---------------- */
+
+function ttCopy() {
+    const t = TT.state.tournament || {};
+    const archive = !!t.archive;
+    return archive ? {
+        resultsDesc: '本届全部比赛结果，按比赛日分组；比分沿用社团官网口径，团体赛为多盘累加',
+        stageTitle: '晋级树',
+        stageDesc: '小组赛看各组积分表，淘汰赛看对阵与晋级路线；可缩放、全屏与按选手搜索',
+        upcomingTitle: '赛程回顾',
+        upcomingDesc: '本届已结束，赛程仅作回顾',
+        newsTitle: '赛事资讯',
+        newsDesc: '赛制、结果与归档说明',
+        heroSlogan: (t.nameShort || '本届赛事') + ' · 已结束 · 可回看全部对阵与比分'
+    } : {
+        resultsDesc: '最近三个比赛日的全部比赛结果，按日分组，点开可看逐局比分',
+        stageTitle: '实时晋级树',
+        stageDesc: '小组赛阶段看各组积分表，淘汰赛阶段看当前轮次的对阵与下一轮去向',
+        upcomingTitle: '赛程前瞻',
+        upcomingDesc: '接下来三个自然日的所有比赛；没有安排的日子会明确标注「无比赛」',
+        newsTitle: '最新资讯',
+        newsDesc: '比赛时间与场地变更、战报和公告都会出现在这里',
+        heroSlogan: '小组赛 · 淘汰赛 · 团体赛，全程赛程与赛果实时更新'
+    };
+}
+
+function ttApplyCopy() {
+    const c = ttCopy();
+    const set = (sel, text) => {
+        const el = document.querySelector(sel);
+        if (el && text) el.textContent = text;
+    };
+    set('[data-copy="results-desc"]', c.resultsDesc);
+    set('[data-copy="stage-title"]', c.stageTitle);
+    set('[data-copy="stage-desc"]', c.stageDesc);
+    set('[data-copy="upcoming-title"]', c.upcomingTitle);
+    set('[data-copy="upcoming-desc"]', c.upcomingDesc);
+    set('[data-copy="news-title"]', c.newsTitle);
+    set('[data-copy="news-desc"]', c.newsDesc);
+    set('[data-copy="hero-slogan"]', c.heroSlogan);
+}
+
 /* ---------------- 自动挂载 ---------------- */
 
 function ttMountBlocks() {
@@ -687,6 +750,7 @@ async function ttRefresh() {
     const first = TT._lastSignature.core === undefined;
     TT._lastSignature.core = sig;
     if (!first && siteConfig().POLL_NOTICE) ttShowUpdateToast();
+    ttApplyCopy();
     ttMountBlocks();
 }
 
@@ -710,6 +774,7 @@ function ttShowUpdateToast() {
 
 async function ttBoot() {
     await ttLoadCore();
+    ttApplyCopy();
     ttMountBlocks();
     TT._lastSignature.core = JSON.stringify({
         r: ttResults().length,

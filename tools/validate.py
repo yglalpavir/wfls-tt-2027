@@ -142,6 +142,8 @@ def check_schedule(sc, tournament):
         return [], {}
     days = sc.get("days") or []
     matches = sc.get("matches") or []
+    # 归档赛事（已经打完、从主站迁移而来）没有逐场时间与球台，不强制要求
+    archive = bool(tournament.get("archive"))
     if not days:
         fail("schedule.json 没有比赛日")
     day_nums = [d.get("day") for d in days]
@@ -176,7 +178,10 @@ def check_schedule(sc, tournament):
         by_id[mid] = m
         if m.get("date") not in day_date_set:
             fail("场次 %s 的日期 %s 不在比赛日列表中" % (mid, m.get("date")))
-        if not TIME_RE.match(m.get("startTime") or ""):
+        # 归档数据允许没有具体开始时间
+        if not archive and not TIME_RE.match(m.get("startTime") or ""):
+            fail("场次 %s 的开始时间格式非法: %r" % (mid, m.get("startTime")))
+        elif m.get("startTime") and not TIME_RE.match(m["startTime"]):
             fail("场次 %s 的开始时间格式非法: %r" % (mid, m.get("startTime")))
         if m.get("event") not in ("singles", "team"):
             fail("场次 %s 的 event 只能为 singles / team" % mid)
@@ -205,7 +210,7 @@ def parse_games(games):
     return out
 
 
-def check_results(res, by_id, names_by_event):
+def check_results(res, by_id, names_by_event, archive=False):
     rows = (res or {}).get("results") or []
     seen = set()
     for r in rows:
@@ -242,6 +247,13 @@ def check_results(res, by_id, names_by_event):
         if r.get("walkover"):
             if games:
                 fail("场次 %s 是弃权场次，不应填写局分" % sid)
+        elif archive:
+            # 归档赛事（从主站迁移）只有总比分，没有逐局比分：允许留空，但不许半真半假
+            if games:
+                gw = sum(1 for a, b in games if a > b)
+                gl = sum(1 for a, b in games if b > a)
+                if (gw, gl) != (sw, sl):
+                    fail("场次 %s 的比分 %s 与局分胜负（%d-%d）不一致" % (sid, wall, gw, gl))
         else:
             if not games:
                 fail("场次 %s 缺少逐局比分（非弃权场次必须填写）" % sid)
@@ -377,7 +389,7 @@ def main():
     check_tournament(tournament)
     check_entrants(entrants, tournament)
     matches, by_id = check_schedule(schedule, tournament)
-    check_results(results, by_id, None)
+    check_results(results, by_id, None, archive=bool(tournament.get("archive")))
     check_draws(draws, by_id)
     check_committee(committee)
     check_sitemap()

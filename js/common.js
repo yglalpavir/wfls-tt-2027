@@ -56,6 +56,33 @@ function safeUrl(url) {
     return '';
 }
 
+/* ---------- 与主站 wfls-tt-club 的联动 ---------- */
+
+/** 主站球员个人主页：只有在本站数据里带了 clubUid 才给链接 */
+function clubPlayerUrl(uid) {
+    if (uid == null || uid === '') return '';
+    const base = siteConfig().CLUB_SITE;
+    return base + '/player.html?uid=' + encodeURIComponent(String(uid));
+}
+
+/** 主站积分榜 */
+function clubRankingUrl() {
+    return siteConfig().CLUB_SITE + '/ranking.html';
+}
+
+/**
+ * 把球员名渲染成「有主站档案就带链接，没有就纯文本」。
+ * 数据里没有 clubUid 的（例如只在淘汰赛出现的替补）不制造假链接。
+ */
+function playerNameHtml(name, uid, cls) {
+    const safe = escapeHtml(name == null ? '' : name);
+    const url = clubPlayerUrl(uid);
+    const klass = cls ? ' class="' + escapeHtml(cls) + '"' : '';
+    if (!url) return '<span' + klass + '>' + safe + '</span>';
+    return '<a' + klass + ' href="' + url + '" target="_blank" rel="noopener" ' +
+        'title="在社团官网查看 TA 的积分与战绩">' + safe + '</a>';
+}
+
 /* ---------- 日期与时间 ---------- */
 
 const CN_WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];

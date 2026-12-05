@@ -1,82 +1,357 @@
 {
   "version": 1,
-  "note": "比赛结果。每条形如 {scheduleId, date, event, winner, loser, score, games, walkover, note}；score 为胜者视角总局分，games 为逐局比分（同样胜者视角）。弃权场次 score 记 3-0、不带 games。",
+  "note": "2026 届归档结果。主站对阵图只提供总比分（多盘累加），不含逐局比分，本站不补造。",
   "results": [
     {
-      "scheduleId": "m001",
-      "date": "2027-03-08",
-      "event": "team",
-      "winner": "高三三班一队",
-      "loser": "高二九班一队",
-      "score": "3-1",
-      "games": ["11-7", "9-11", "11-6", "11-8"],
-      "unit": "team"
-    },
-    {
       "scheduleId": "m002",
-      "date": "2027-03-08",
-      "event": "team",
-      "winner": "高三六班代表队",
-      "loser": "高二六班一队",
-      "score": "3-2",
-      "games": ["11-9", "8-11", "11-7", "7-11", "11-6"],
-      "unit": "team"
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "严嘉翔",
+      "loser": "夏梓涵",
+      "score": "3-1",
+      "units": "boards"
     },
     {
       "scheduleId": "m003",
-      "date": "2027-03-08",
-      "event": "team",
-      "winner": "高三三班一队",
-      "loser": "高二六班一队",
-      "score": "3-0",
-      "games": ["11-5", "11-8", "11-6"],
-      "unit": "team"
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "谷子易",
+      "loser": "张宸瑞",
+      "score": "3-2",
+      "units": "boards"
     },
     {
       "scheduleId": "m004",
-      "date": "2027-03-08",
-      "event": "team",
-      "winner": "高二九班一队",
-      "loser": "高三六班代表队",
-      "score": "3-2",
-      "games": ["9-11", "11-8", "11-13", "11-7", "11-9"],
-      "unit": "team"
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "杨苏旭",
+      "loser": "刘天齐",
+      "score": "3-0",
+      "units": "boards"
     },
     {
       "scheduleId": "m005",
-      "date": "2027-03-08",
+      "date": "2026-04-20",
       "event": "singles",
-      "winner": "任峻贤",
-      "loser": "孙钰鑫",
-      "score": "3-0",
-      "games": ["11-6", "11-4", "11-8"]
+      "winner": "付大卫",
+      "loser": "叶泓鑫",
+      "score": "3-1",
+      "units": "boards"
     },
     {
       "scheduleId": "m006",
-      "date": "2027-03-08",
+      "date": "2026-04-20",
       "event": "singles",
-      "winner": "魏罗瑞",
-      "loser": "祁子傲",
-      "score": "3-1",
-      "games": ["11-9", "7-11", "11-8", "11-5"]
+      "winner": "龚雨煊",
+      "loser": "王子一",
+      "score": "3-0",
+      "units": "boards"
     },
     {
       "scheduleId": "m007",
-      "date": "2027-03-08",
+      "date": "2026-04-20",
       "event": "singles",
-      "winner": "付大卫",
-      "loser": "王思博",
+      "winner": "王成悦",
+      "loser": "邓以清",
       "score": "3-0",
-      "games": ["11-7", "11-6", "11-9"]
+      "units": "boards"
     },
     {
       "scheduleId": "m008",
-      "date": "2027-03-08",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "任安喆",
+      "loser": "曹高畅",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m009",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "何齐烨",
+      "loser": "王玥涵",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m010",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "姜子润",
+      "loser": "叶孟恒",
+      "score": "3-2",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m011",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "任峻贤",
+      "loser": "丁胜怀",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m012",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "胡朗诚",
+      "loser": "刘冠羽",
+      "score": "3-2",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m013",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "吴慈航",
+      "loser": "刘彧铭",
+      "score": "3-1",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m014",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "陶锦源",
+      "loser": "吕曜而",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m015",
+      "date": "2026-04-20",
+      "event": "singles",
+      "winner": "梅哲宇",
+      "loser": "肖辰宇",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m017",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "祁子傲",
+      "loser": "严嘉翔",
+      "score": "3-2",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m018",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "谷子易",
+      "loser": "杨苏旭",
+      "score": "3-1",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m019",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "付大卫",
+      "loser": "龚雨煊",
+      "score": "3-1",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m020",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "王成悦",
+      "loser": "任安喆",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m021",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "姜子润",
+      "loser": "何齐烨",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m022",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "任峻贤",
+      "loser": "胡朗诚",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m023",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "陶锦源",
+      "loser": "吴慈航",
+      "score": "3-2",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m024",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "梅哲宇",
+      "loser": "陈瑜萱",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m025",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "谷子易",
+      "loser": "祁子傲",
+      "score": "3-1",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m026",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "付大卫",
+      "loser": "王成悦",
+      "score": "3-1",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m027",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "任峻贤",
+      "loser": "姜子润",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m028",
+      "date": "2026-04-24",
       "event": "singles",
       "winner": "梅哲宇",
       "loser": "陶锦源",
+      "score": "3-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m029",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "付大卫",
+      "loser": "谷子易",
+      "score": "4-3",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m030",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "任峻贤",
+      "loser": "梅哲宇",
+      "score": "4-0",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m031",
+      "date": "2026-04-24",
+      "event": "singles",
+      "winner": "任峻贤",
+      "loser": "付大卫",
+      "score": "4-3",
+      "units": "boards"
+    },
+    {
+      "scheduleId": "m032",
+      "date": "2026-03-26",
+      "event": "team",
+      "winner": "高一9班 梅哲宇、龚雨煊、王天森",
+      "loser": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行",
+      "score": "3-0",
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m033",
+      "date": "2026-03-26",
+      "event": "team",
+      "winner": "高二4班、高二10班 魏罗瑞、陈瑜萱、王成悦",
+      "loser": "高一6班 谷子易、彭一和、姜子润",
       "score": "3-2",
-      "games": ["11-13", "11-9", "9-11", "11-6", "11-8"]
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m034",
+      "date": "2026-03-26",
+      "event": "team",
+      "winner": "高二12班、高二3班 张宸瑞、陈项诚、任峻贤、岳镇淳",
+      "loser": "高二4班、高二9班、高一5班 付大卫、孙钰鑫、叶泓鑫",
+      "score": "3-1",
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m035",
+      "date": "2026-03-26",
+      "event": "team",
+      "winner": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行",
+      "loser": "高一6班 谷子易、彭一和、姜子润",
+      "score": "8-5",
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m036",
+      "date": "2026-03-26",
+      "event": "team",
+      "winner": "高二4班、高二9班、高一5班 付大卫、孙钰鑫、叶泓鑫",
+      "loser": "高一6班 谷子易、彭一和、姜子润",
+      "score": "8-5",
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m037",
+      "date": "2026-03-26",
+      "event": "team",
+      "winner": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行",
+      "loser": "高二4班、高二9班、高一5班 付大卫、孙钰鑫、叶泓鑫",
+      "score": "8-6",
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m038",
+      "date": "2026-03-31",
+      "event": "team",
+      "winner": "高二4班、高二10班 魏罗瑞、陈瑜萱、王成悦",
+      "loser": "高一9班 梅哲宇、龚雨煊、王天森",
+      "score": "3-0",
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m039",
+      "date": "2026-03-31",
+      "event": "team",
+      "winner": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行",
+      "loser": "高二12班、高二3班 张宸瑞、陈项诚、任峻贤、岳镇淳",
+      "score": "3-2",
+      "units": "boards",
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m041",
+      "date": "2026-04-01",
+      "event": "team",
+      "winner": "高一9班 梅哲宇、龚雨煊、王天森",
+      "loser": "高二12班、高二3班 张宸瑞、陈项诚、任峻贤、岳镇淳",
+      "score": "3-0",
+      "units": "boards",
+      "unit": "team"
     }
   ]
 }

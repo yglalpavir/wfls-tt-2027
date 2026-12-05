@@ -1,17 +1,18 @@
 {
-  "id": "wfls-tt-2027",
-  "name": "武汉外国语学校2027年校乒乓球锦标赛",
-  "nameShort": "2027 校锦标赛",
-  "nameEn": "WFLS Table Tennis Championship 2027",
-  "edition": 2027,
+  "id": "wfls-tt-2026",
+  "name": "武汉外国语学校2026年校乒乓球锦标赛",
+  "nameShort": "2026 校锦标赛",
+  "nameEn": "WFLS Table Tennis Championship 2026",
+  "edition": 2026,
   "school": "武汉外国语学校",
   "organizer": "武汉外国语学校乒乓球社",
   "venue": "体育馆三楼乒乓球台",
-  "venueFallback": "体育馆乒乓球场",
-  "startDate": "2027-03-08",
-  "endDate": "2027-03-22",
+  "startDate": "2026-03-16",
+  "endDate": "2026-04-24",
+  "archive": true,
+  "period": "归档数据 · 2026 届已结束",
   "format": {
-    "groupSize": 3,
+    "groupSize": 4,
     "advancePerGroup": 2,
     "matchFormat": "bo5",
     "teamSize": {
@@ -21,14 +22,19 @@
     "teamMatch": {
       "singles": 3,
       "doubles": 1,
-      "note": "团体赛每场：3 场单打 + 1 场双打（按报名顺序出场），5 局 3 胜"
+      "note": "团体赛每场：3 场单打 + 1 场双打；主站归档的是多盘累加比分"
     },
-    "tiebreak": ["胜场", "净胜局", "净胜分", "抽签"]
+    "tiebreak": [
+      "胜场",
+      "净胜局",
+      "净胜分",
+      "抽签"
+    ]
   },
   "enroll": {
-    "open": "2027-02-22",
-    "close": "2027-03-05",
-    "note": "报名截止后由组委会统一抽签分组，名单与对阵在截止次日公布"
+    "open": "2026-03-02",
+    "close": "2026-03-13",
+    "note": "报名已于 2026 年 3 月截止"
   },
   "ui": {
     "results": {
@@ -40,7 +46,7 @@
       "initial": 6
     },
     "news": {
-      "days": 30,
+      "days": 400,
       "initial": 6
     },
     "pollSeconds": 60
@@ -48,6 +54,7 @@
   "accountMode": "public",
   "links": {
     "clubSite": "https://yglalpavir.github.io/wfls-tt-club",
-    "clubRanking": "https://yglalpavir.github.io/wfls-tt-club/ranking.html"
+    "clubRanking": "https://yglalpavir.github.io/wfls-tt-club/ranking.html",
+    "clubPlayer": "https://yglalpavir.github.io/wfls-tt-club/player.html"
   }
 }

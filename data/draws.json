@@ -7,14 +7,13 @@
     "layout": "auto",
     "grid": {
       "cols": 3,
-      "rows": 11,
+      "rows": 61,
       "cellWidth": 300,
       "cellHeight": 74
     },
     "roundLabels": {
-      "0": "八强赛",
-      "1": "半决赛",
-      "2": "决赛 / 季军赛"
+      "2": "决赛 / 季军赛",
+      "1": "半决赛"
     },
     "theme": {
       "accent": "",
@@ -25,184 +24,534 @@
     },
     "cards": [
       {
-        "id": "m033",
-        "col": 0,
+        "id": "m001",
+        "col": 2,
         "row": 2,
-        "round": 0,
+        "round": 2,
         "order": 1,
         "player1": {
-          "name": "A组第1"
+          "name": "祁子傲"
         },
         "player2": {
-          "name": "B组第2"
+          "name": "轮空"
         },
         "score": "",
         "games": [],
         "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-11 16:50"
+        "status": "scheduled"
       },
       {
-        "id": "m034",
-        "col": 0,
+        "id": "m002",
+        "col": 2,
         "row": 4,
-        "round": 0,
+        "round": 2,
         "order": 2,
         "player1": {
-          "name": "B组第1"
+          "name": "夏梓涵"
         },
         "player2": {
-          "name": "A组第2"
+          "name": "严嘉翔"
         },
-        "score": "",
+        "score": "3-1",
         "games": [],
-        "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-11 16:50"
+        "winner": 2,
+        "status": "final"
       },
       {
-        "id": "m035",
-        "col": 0,
+        "id": "m003",
+        "col": 2,
         "row": 6,
-        "round": 0,
+        "round": 2,
         "order": 3,
         "player1": {
-          "name": "C组第1"
+          "name": "张宸瑞"
         },
         "player2": {
-          "name": "D组第2"
+          "name": "谷子易"
         },
-        "score": "",
+        "score": "3-2",
         "games": [],
-        "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-11 17:10"
+        "winner": 2,
+        "status": "final"
       },
       {
-        "id": "m036",
-        "col": 0,
+        "id": "m004",
+        "col": 2,
         "row": 8,
-        "round": 0,
+        "round": 2,
         "order": 4,
         "player1": {
-          "name": "D组第1"
+          "name": "刘天齐"
         },
         "player2": {
-          "name": "C组第2"
+          "name": "杨苏旭"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m005",
+        "col": 2,
+        "row": 10,
+        "round": 2,
+        "order": 5,
+        "player1": {
+          "name": "付大卫"
+        },
+        "player2": {
+          "name": "叶泓鑫"
+        },
+        "score": "3-1",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m006",
+        "col": 2,
+        "row": 12,
+        "round": 2,
+        "order": 6,
+        "player1": {
+          "name": "龚雨煊"
+        },
+        "player2": {
+          "name": "王子一"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m007",
+        "col": 2,
+        "row": 14,
+        "round": 2,
+        "order": 7,
+        "player1": {
+          "name": "王成悦"
+        },
+        "player2": {
+          "name": "邓以清"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m008",
+        "col": 2,
+        "row": 16,
+        "round": 2,
+        "order": 8,
+        "player1": {
+          "name": "任安喆"
+        },
+        "player2": {
+          "name": "曹高畅"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m009",
+        "col": 2,
+        "row": 18,
+        "round": 2,
+        "order": 9,
+        "player1": {
+          "name": "何齐烨"
+        },
+        "player2": {
+          "name": "王玥涵"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m010",
+        "col": 2,
+        "row": 20,
+        "round": 2,
+        "order": 10,
+        "player1": {
+          "name": "姜子润"
+        },
+        "player2": {
+          "name": "叶孟恒"
+        },
+        "score": "3-2",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m011",
+        "col": 2,
+        "row": 22,
+        "round": 2,
+        "order": 11,
+        "player1": {
+          "name": "任峻贤"
+        },
+        "player2": {
+          "name": "丁胜怀"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m012",
+        "col": 2,
+        "row": 24,
+        "round": 2,
+        "order": 12,
+        "player1": {
+          "name": "胡朗诚"
+        },
+        "player2": {
+          "name": "刘冠羽"
+        },
+        "score": "3-2",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m013",
+        "col": 2,
+        "row": 26,
+        "round": 2,
+        "order": 13,
+        "player1": {
+          "name": "吴慈航"
+        },
+        "player2": {
+          "name": "刘彧铭"
+        },
+        "score": "3-1",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m014",
+        "col": 2,
+        "row": 28,
+        "round": 2,
+        "order": 14,
+        "player1": {
+          "name": "陶锦源"
+        },
+        "player2": {
+          "name": "吕曜而"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m015",
+        "col": 2,
+        "row": 30,
+        "round": 2,
+        "order": 15,
+        "player1": {
+          "name": "梅哲宇"
+        },
+        "player2": {
+          "name": "肖辰宇"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m016",
+        "col": 2,
+        "row": 32,
+        "round": 2,
+        "order": 16,
+        "player1": {
+          "name": "陈瑜萱"
+        },
+        "player2": {
+          "name": "轮空"
         },
         "score": "",
         "games": [],
         "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-11 17:10"
+        "status": "scheduled"
       },
       {
-        "id": "m037",
+        "id": "m017",
+        "col": 2,
+        "row": 34,
+        "round": 2,
+        "order": 17,
+        "player1": {
+          "name": "祁子傲"
+        },
+        "player2": {
+          "name": "严嘉翔"
+        },
+        "score": "3-2",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m018",
+        "col": 2,
+        "row": 36,
+        "round": 2,
+        "order": 18,
+        "player1": {
+          "name": "谷子易"
+        },
+        "player2": {
+          "name": "杨苏旭"
+        },
+        "score": "3-1",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m019",
+        "col": 2,
+        "row": 38,
+        "round": 2,
+        "order": 19,
+        "player1": {
+          "name": "付大卫"
+        },
+        "player2": {
+          "name": "龚雨煊"
+        },
+        "score": "3-1",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m020",
+        "col": 2,
+        "row": 40,
+        "round": 2,
+        "order": 20,
+        "player1": {
+          "name": "王成悦"
+        },
+        "player2": {
+          "name": "任安喆"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m021",
+        "col": 2,
+        "row": 42,
+        "round": 2,
+        "order": 21,
+        "player1": {
+          "name": "何齐烨"
+        },
+        "player2": {
+          "name": "姜子润"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m022",
+        "col": 2,
+        "row": 44,
+        "round": 2,
+        "order": 22,
+        "player1": {
+          "name": "任峻贤"
+        },
+        "player2": {
+          "name": "胡朗诚"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m023",
+        "col": 2,
+        "row": 46,
+        "round": 2,
+        "order": 23,
+        "player1": {
+          "name": "吴慈航"
+        },
+        "player2": {
+          "name": "陶锦源"
+        },
+        "score": "3-2",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m024",
+        "col": 2,
+        "row": 48,
+        "round": 2,
+        "order": 24,
+        "player1": {
+          "name": "梅哲宇"
+        },
+        "player2": {
+          "name": "陈瑜萱"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m025",
+        "col": 2,
+        "row": 50,
+        "round": 2,
+        "order": 25,
+        "player1": {
+          "name": "祁子傲"
+        },
+        "player2": {
+          "name": "谷子易"
+        },
+        "score": "3-1",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m026",
+        "col": 2,
+        "row": 52,
+        "round": 2,
+        "order": 26,
+        "player1": {
+          "name": "付大卫"
+        },
+        "player2": {
+          "name": "王成悦"
+        },
+        "score": "3-1",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m027",
+        "col": 2,
+        "row": 54,
+        "round": 2,
+        "order": 27,
+        "player1": {
+          "name": "姜子润"
+        },
+        "player2": {
+          "name": "任峻贤"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m028",
+        "col": 2,
+        "row": 56,
+        "round": 2,
+        "order": 28,
+        "player1": {
+          "name": "陶锦源"
+        },
+        "player2": {
+          "name": "梅哲宇"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m029",
         "col": 1,
         "row": 2,
         "round": 1,
         "order": 1,
         "player1": {
-          "name": "八强赛第1场胜者"
+          "name": "谷子易"
         },
         "player2": {
-          "name": "八强赛第2场胜者"
+          "name": "付大卫"
         },
-        "score": "",
+        "score": "4-3",
         "games": [],
-        "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-12 16:30"
+        "winner": 2,
+        "status": "final"
       },
       {
-        "id": "m038",
+        "id": "m030",
         "col": 1,
         "row": 4,
         "round": 1,
         "order": 2,
         "player1": {
-          "name": "八强赛第3场胜者"
+          "name": "任峻贤"
         },
         "player2": {
-          "name": "八强赛第4场胜者"
+          "name": "梅哲宇"
         },
-        "score": "",
+        "score": "4-0",
         "games": [],
-        "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-12 16:30"
+        "winner": 1,
+        "status": "final"
       },
       {
-        "id": "m040",
+        "id": "m031",
         "col": 2,
-        "row": 2,
+        "row": 58,
         "round": 2,
-        "order": 1,
+        "order": 29,
         "player1": {
-          "name": "半决赛第1场胜者"
+          "name": "付大卫"
         },
         "player2": {
-          "name": "半决赛第2场胜者"
+          "name": "任峻贤"
         },
-        "score": "",
+        "score": "4-3",
         "games": [],
-        "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-12 16:50"
-      },
-      {
-        "id": "m039",
-        "col": 2,
-        "row": 4,
-        "round": 2,
-        "order": 2,
-        "player1": {
-          "name": "半决赛第1场负者"
-        },
-        "player2": {
-          "name": "半决赛第2场负者"
-        },
-        "score": "",
-        "games": [],
-        "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-12 16:50"
+        "winner": 2,
+        "status": "final"
       }
     ],
-    "connections": [
-      {
-        "from": "m033",
-        "to": "m037"
-      },
-      {
-        "from": "m034",
-        "to": "m037"
-      },
-      {
-        "from": "m035",
-        "to": "m038"
-      },
-      {
-        "from": "m036",
-        "to": "m038"
-      },
-      {
-        "from": "m037",
-        "to": "m040"
-      },
-      {
-        "from": "m038",
-        "to": "m040"
-      },
-      {
-        "from": "m037",
-        "to": "m039"
-      },
-      {
-        "from": "m038",
-        "to": "m039"
-      }
-    ]
+    "connections": []
   },
   {
     "id": "d-team",
@@ -212,7 +561,7 @@
     "layout": "auto",
     "grid": {
       "cols": 1,
-      "rows": 7,
+      "rows": 23,
       "cellWidth": 300,
       "cellHeight": 74
     },
@@ -228,40 +577,174 @@
     },
     "cards": [
       {
-        "id": "m031",
+        "id": "m032",
         "col": 0,
         "row": 2,
         "round": 0,
         "order": 1,
         "player1": {
-          "name": "团体循环第1名"
+          "name": "高一9班 梅哲宇、龚雨煊、王天森"
         },
         "player2": {
-          "name": "团体循环第2名"
+          "name": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行"
         },
-        "score": "",
+        "score": "3-0",
         "games": [],
-        "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-11 16:30"
+        "winner": 1,
+        "status": "final"
       },
       {
-        "id": "m032",
+        "id": "m033",
         "col": 0,
         "row": 4,
         "round": 0,
         "order": 2,
         "player1": {
-          "name": "团体循环第3名"
+          "name": "高二4班、高二10班 魏罗瑞、陈瑜萱、王成悦"
         },
         "player2": {
-          "name": "团体循环第4名"
+          "name": "高一6班 谷子易、彭一和、姜子润"
+        },
+        "score": "3-2",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m034",
+        "col": 0,
+        "row": 6,
+        "round": 0,
+        "order": 3,
+        "player1": {
+          "name": "高二12班、高二3班 张宸瑞、陈项诚、任峻贤、岳镇淳"
+        },
+        "player2": {
+          "name": "高二4班、高二9班、高一5班 付大卫、孙钰鑫、叶泓鑫"
+        },
+        "score": "3-1",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m035",
+        "col": 0,
+        "row": 8,
+        "round": 0,
+        "order": 4,
+        "player1": {
+          "name": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行"
+        },
+        "player2": {
+          "name": "高一6班 谷子易、彭一和、姜子润"
+        },
+        "score": "8-5",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m036",
+        "col": 0,
+        "row": 10,
+        "round": 0,
+        "order": 5,
+        "player1": {
+          "name": "高二4班、高二9班、高一5班 付大卫、孙钰鑫、叶泓鑫"
+        },
+        "player2": {
+          "name": "高一6班 谷子易、彭一和、姜子润"
+        },
+        "score": "8-5",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m037",
+        "col": 0,
+        "row": 12,
+        "round": 0,
+        "order": 6,
+        "player1": {
+          "name": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行"
+        },
+        "player2": {
+          "name": "高二4班、高二9班、高一5班 付大卫、孙钰鑫、叶泓鑫"
+        },
+        "score": "8-6",
+        "games": [],
+        "winner": 1,
+        "status": "final"
+      },
+      {
+        "id": "m038",
+        "col": 0,
+        "row": 14,
+        "round": 0,
+        "order": 7,
+        "player1": {
+          "name": "高一9班 梅哲宇、龚雨煊、王天森"
+        },
+        "player2": {
+          "name": "高二4班、高二10班 魏罗瑞、陈瑜萱、王成悦"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m039",
+        "col": 0,
+        "row": 16,
+        "round": 0,
+        "order": 8,
+        "player1": {
+          "name": "高二12班、高二3班 张宸瑞、陈项诚、任峻贤、岳镇淳"
+        },
+        "player2": {
+          "name": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行"
+        },
+        "score": "3-2",
+        "games": [],
+        "winner": 2,
+        "status": "final"
+      },
+      {
+        "id": "m040",
+        "col": 0,
+        "row": 18,
+        "round": 0,
+        "order": 9,
+        "player1": {
+          "name": "高二4班、高二10班 魏罗瑞、陈瑜萱、王成悦"
+        },
+        "player2": {
+          "name": "高二6班、高二5班 祁子傲、李南熠、丁瑞、张书行"
         },
         "score": "",
         "games": [],
         "winner": null,
-        "status": "scheduled",
-        "time": "2027-03-11 16:30"
+        "status": "scheduled"
+      },
+      {
+        "id": "m041",
+        "col": 0,
+        "row": 20,
+        "round": 0,
+        "order": 10,
+        "player1": {
+          "name": "高一9班 梅哲宇、龚雨煊、王天森"
+        },
+        "player2": {
+          "name": "高二12班、高二3班 张宸瑞、陈项诚、任峻贤、岳镇淳"
+        },
+        "score": "3-0",
+        "games": [],
+        "winner": 1,
+        "status": "final"
       }
     ],
     "connections": []
