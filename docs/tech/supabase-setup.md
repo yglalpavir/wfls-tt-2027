@@ -79,6 +79,23 @@ Supabase 默认开启 **Confirm email**：注册后必须点邮件里的链接�
 
 应该看到 `Success. No rows returned`。
 
+### 立刻自检（30 秒，强烈建议）
+
+**New query** 里改粘 [`supabase/verify.sql`](../supabase/verify.sql) 的内容 → Run。
+
+它返回一张 28 行的表，`状态` 列**全部是 `OK`** 才算建对了：
+
+| 类别 | 检查什么 |
+|---|---|
+| 表 | `config` / `profiles` / `entries` / `teams` 都存在 |
+| 函数 | 14 个函数（含注册触发器等）都在 |
+| 策略 | 5 条 RLS 策略都在 |
+| 开关 | `account_mode = public`、四张表都已启用 RLS |
+| 权限 | anon 能读报名表、**不能**写；authenticated 也只能走函数写 |
+
+出现 `MISSING` 说明 `schema.sql` 没粘全（最常见是只复制了一部分）；出现 `FAIL` 说明权限没按预期落下。
+两种情况都把 `schema.sql` 重新整段跑一次即可——脚本里全是 `create or replace` / `if not exists`，重复执行是安全的。
+
 这个脚本会创建：
 
 | 对象 | 作用 |

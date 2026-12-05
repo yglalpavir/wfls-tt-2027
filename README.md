@@ -86,3 +86,5 @@ node tools/test_admin_queries.mjs   # admin-queries.sql 里每条语句可执行
 
 `test_schema.mjs` 会在沙盒里重建 `auth.users`/`auth.uid`/RLS 角色，原样执行 `schema.sql`，
 然后模拟多人并发报名、组队满员、非队长移除、普通账号提权等场景。
+
+线上建完库之后，可以粘 `supabase/verify.sql` 自检（28 项：表 / 函数 / 策略 / 开关 / 权限）。
