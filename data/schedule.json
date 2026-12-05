@@ -1,0 +1,696 @@
+{
+  "version": 1,
+  "generatedFrom": "data/entrants.json + data/tournament.json",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-03-08",
+      "label": "小组赛",
+      "note": "团体赛前三轮 + 单打小组赛第一轮"
+    },
+    {
+      "day": 2,
+      "date": "2027-03-09",
+      "label": "小组赛",
+      "note": "团体赛收官 + 单打小组赛第二轮"
+    },
+    {
+      "day": 3,
+      "date": "2027-03-10",
+      "label": "小组赛",
+      "note": "单打小组赛第三轮，小组排名与出线名单当晚公布"
+    },
+    {
+      "day": 4,
+      "date": "2027-03-11",
+      "label": "淘汰赛",
+      "note": "团体决赛 + 单打八强"
+    },
+    {
+      "day": 5,
+      "date": "2027-03-12",
+      "label": "决赛日",
+      "note": "单打四强、季军赛与决赛"
+    }
+  ],
+  "matches": [
+    {
+      "id": "m001",
+      "event": "team",
+      "date": "2027-03-08",
+      "startTime": "16:30",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "团体赛 第1轮",
+      "competitors": [
+        "高三三班一队",
+        "高二九班一队"
+      ],
+      "status": "scheduled",
+      "group": "团体"
+    },
+    {
+      "id": "m002",
+      "event": "team",
+      "date": "2027-03-08",
+      "startTime": "16:30",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "团体赛 第1轮",
+      "competitors": [
+        "高三六班代表队",
+        "高二六班一队"
+      ],
+      "status": "scheduled",
+      "group": "团体"
+    },
+    {
+      "id": "m003",
+      "event": "team",
+      "date": "2027-03-08",
+      "startTime": "16:55",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "团体赛 第2轮",
+      "competitors": [
+        "高三三班一队",
+        "高二六班一队"
+      ],
+      "status": "scheduled",
+      "group": "团体"
+    },
+    {
+      "id": "m004",
+      "event": "team",
+      "date": "2027-03-08",
+      "startTime": "16:55",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "团体赛 第2轮",
+      "competitors": [
+        "高二九班一队",
+        "高三六班代表队"
+      ],
+      "status": "scheduled",
+      "group": "团体"
+    },
+    {
+      "id": "m005",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "17:20",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "A组 第1轮",
+      "competitors": [
+        "任峻贤",
+        "孙钰鑫"
+      ],
+      "status": "scheduled",
+      "group": "A"
+    },
+    {
+      "id": "m006",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "17:20",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "A组 第1轮",
+      "competitors": [
+        "魏罗瑞",
+        "祁子傲"
+      ],
+      "status": "scheduled",
+      "group": "A"
+    },
+    {
+      "id": "m007",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "17:45",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "B组 第1轮",
+      "competitors": [
+        "付大卫",
+        "王思博"
+      ],
+      "status": "scheduled",
+      "group": "B"
+    },
+    {
+      "id": "m008",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "17:45",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "B组 第1轮",
+      "competitors": [
+        "梅哲宇",
+        "陶锦源"
+      ],
+      "status": "scheduled",
+      "group": "B"
+    },
+    {
+      "id": "m009",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "18:10",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "C组 第1轮",
+      "competitors": [
+        "谷子易",
+        "汪宁轩"
+      ],
+      "status": "scheduled",
+      "group": "C"
+    },
+    {
+      "id": "m010",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "18:10",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "C组 第1轮",
+      "competitors": [
+        "任安喆",
+        "彭瀚明"
+      ],
+      "status": "scheduled",
+      "group": "C"
+    },
+    {
+      "id": "m011",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "16:30",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "D组 第1轮",
+      "competitors": [
+        "龚雨煊",
+        "刘冠羽"
+      ],
+      "status": "scheduled",
+      "group": "D"
+    },
+    {
+      "id": "m012",
+      "event": "singles",
+      "date": "2027-03-08",
+      "startTime": "16:30",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "D组 第1轮",
+      "competitors": [
+        "姜子润",
+        "叶孟恒"
+      ],
+      "status": "scheduled",
+      "group": "D"
+    },
+    {
+      "id": "m013",
+      "event": "team",
+      "date": "2027-03-09",
+      "startTime": "16:30",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "团体赛 第3轮",
+      "competitors": [
+        "高三三班一队",
+        "高三六班代表队"
+      ],
+      "status": "scheduled",
+      "group": "团体"
+    },
+    {
+      "id": "m014",
+      "event": "team",
+      "date": "2027-03-09",
+      "startTime": "16:30",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "团体赛 第3轮",
+      "competitors": [
+        "高二六班一队",
+        "高二九班一队"
+      ],
+      "status": "scheduled",
+      "group": "团体"
+    },
+    {
+      "id": "m015",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "16:55",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "A组 第2轮",
+      "competitors": [
+        "任峻贤",
+        "祁子傲"
+      ],
+      "status": "scheduled",
+      "group": "A"
+    },
+    {
+      "id": "m016",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "16:55",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "A组 第2轮",
+      "competitors": [
+        "孙钰鑫",
+        "魏罗瑞"
+      ],
+      "status": "scheduled",
+      "group": "A"
+    },
+    {
+      "id": "m017",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "17:20",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "B组 第2轮",
+      "competitors": [
+        "付大卫",
+        "陶锦源"
+      ],
+      "status": "scheduled",
+      "group": "B"
+    },
+    {
+      "id": "m018",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "17:20",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "B组 第2轮",
+      "competitors": [
+        "王思博",
+        "梅哲宇"
+      ],
+      "status": "scheduled",
+      "group": "B"
+    },
+    {
+      "id": "m019",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "17:45",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "C组 第2轮",
+      "competitors": [
+        "谷子易",
+        "彭瀚明"
+      ],
+      "status": "scheduled",
+      "group": "C"
+    },
+    {
+      "id": "m020",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "17:45",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "C组 第2轮",
+      "competitors": [
+        "汪宁轩",
+        "任安喆"
+      ],
+      "status": "scheduled",
+      "group": "C"
+    },
+    {
+      "id": "m021",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "18:10",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "D组 第2轮",
+      "competitors": [
+        "龚雨煊",
+        "叶孟恒"
+      ],
+      "status": "scheduled",
+      "group": "D"
+    },
+    {
+      "id": "m022",
+      "event": "singles",
+      "date": "2027-03-09",
+      "startTime": "18:10",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "D组 第2轮",
+      "competitors": [
+        "刘冠羽",
+        "姜子润"
+      ],
+      "status": "scheduled",
+      "group": "D"
+    },
+    {
+      "id": "m023",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "16:30",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "A组 第3轮",
+      "competitors": [
+        "任峻贤",
+        "魏罗瑞"
+      ],
+      "status": "scheduled",
+      "group": "A"
+    },
+    {
+      "id": "m024",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "16:30",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "A组 第3轮",
+      "competitors": [
+        "祁子傲",
+        "孙钰鑫"
+      ],
+      "status": "scheduled",
+      "group": "A"
+    },
+    {
+      "id": "m025",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "16:55",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "B组 第3轮",
+      "competitors": [
+        "付大卫",
+        "梅哲宇"
+      ],
+      "status": "scheduled",
+      "group": "B"
+    },
+    {
+      "id": "m026",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "16:55",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "B组 第3轮",
+      "competitors": [
+        "陶锦源",
+        "王思博"
+      ],
+      "status": "scheduled",
+      "group": "B"
+    },
+    {
+      "id": "m027",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "17:20",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "C组 第3轮",
+      "competitors": [
+        "谷子易",
+        "任安喆"
+      ],
+      "status": "scheduled",
+      "group": "C"
+    },
+    {
+      "id": "m028",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "17:20",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "C组 第3轮",
+      "competitors": [
+        "彭瀚明",
+        "汪宁轩"
+      ],
+      "status": "scheduled",
+      "group": "C"
+    },
+    {
+      "id": "m029",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "17:45",
+      "table": "1号台",
+      "stage": "group",
+      "roundLabel": "D组 第3轮",
+      "competitors": [
+        "龚雨煊",
+        "姜子润"
+      ],
+      "status": "scheduled",
+      "group": "D"
+    },
+    {
+      "id": "m030",
+      "event": "singles",
+      "date": "2027-03-10",
+      "startTime": "17:45",
+      "table": "2号台",
+      "stage": "group",
+      "roundLabel": "D组 第3轮",
+      "competitors": [
+        "叶孟恒",
+        "刘冠羽"
+      ],
+      "status": "scheduled",
+      "group": "D"
+    },
+    {
+      "id": "m031",
+      "event": "team",
+      "date": "2027-03-11",
+      "startTime": "16:30",
+      "table": "1号台",
+      "stage": "ko",
+      "roundLabel": "团体赛 决赛",
+      "competitors": [
+        "团体循环第1名",
+        "团体循环第2名"
+      ],
+      "status": "scheduled",
+      "group": "团体",
+      "pending": true,
+      "origin": [
+        "团体循环第1名",
+        "团体循环第2名"
+      ]
+    },
+    {
+      "id": "m032",
+      "event": "team",
+      "date": "2027-03-11",
+      "startTime": "16:30",
+      "table": "2号台",
+      "stage": "ko",
+      "roundLabel": "团体赛 季军赛",
+      "competitors": [
+        "团体循环第3名",
+        "团体循环第4名"
+      ],
+      "status": "scheduled",
+      "group": "团体",
+      "pending": true,
+      "origin": [
+        "团体循环第3名",
+        "团体循环第4名"
+      ]
+    },
+    {
+      "id": "m033",
+      "event": "singles",
+      "date": "2027-03-11",
+      "startTime": "16:55",
+      "table": "1号台",
+      "stage": "ko",
+      "roundLabel": "八强赛 第1场",
+      "competitors": [
+        "A组第1",
+        "B组第2"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "A组第1",
+        "B组第2"
+      ]
+    },
+    {
+      "id": "m034",
+      "event": "singles",
+      "date": "2027-03-11",
+      "startTime": "16:55",
+      "table": "2号台",
+      "stage": "ko",
+      "roundLabel": "八强赛 第2场",
+      "competitors": [
+        "B组第1",
+        "A组第2"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "B组第1",
+        "A组第2"
+      ]
+    },
+    {
+      "id": "m035",
+      "event": "singles",
+      "date": "2027-03-11",
+      "startTime": "17:20",
+      "table": "1号台",
+      "stage": "ko",
+      "roundLabel": "八强赛 第3场",
+      "competitors": [
+        "C组第1",
+        "D组第2"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "C组第1",
+        "D组第2"
+      ]
+    },
+    {
+      "id": "m036",
+      "event": "singles",
+      "date": "2027-03-11",
+      "startTime": "17:20",
+      "table": "2号台",
+      "stage": "ko",
+      "roundLabel": "八强赛 第4场",
+      "competitors": [
+        "D组第1",
+        "C组第2"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "D组第1",
+        "C组第2"
+      ]
+    },
+    {
+      "id": "m037",
+      "event": "singles",
+      "date": "2027-03-12",
+      "startTime": "16:30",
+      "table": "1号台",
+      "stage": "ko",
+      "roundLabel": "半决赛 第1场",
+      "competitors": [
+        "八强赛第1场胜者",
+        "八强赛第2场胜者"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "八强赛第1场胜者",
+        "八强赛第2场胜者"
+      ],
+      "from": [
+        "m033",
+        "m034"
+      ]
+    },
+    {
+      "id": "m038",
+      "event": "singles",
+      "date": "2027-03-12",
+      "startTime": "16:30",
+      "table": "2号台",
+      "stage": "ko",
+      "roundLabel": "半决赛 第2场",
+      "competitors": [
+        "八强赛第3场胜者",
+        "八强赛第4场胜者"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "八强赛第3场胜者",
+        "八强赛第4场胜者"
+      ],
+      "from": [
+        "m035",
+        "m036"
+      ]
+    },
+    {
+      "id": "m039",
+      "event": "singles",
+      "date": "2027-03-12",
+      "startTime": "16:55",
+      "table": "1号台",
+      "stage": "ko",
+      "roundLabel": "季军赛",
+      "competitors": [
+        "半决赛第1场负者",
+        "半决赛第2场负者"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "半决赛第1场负者",
+        "半决赛第2场负者"
+      ],
+      "from": [
+        "m037",
+        "m038"
+      ]
+    },
+    {
+      "id": "m040",
+      "event": "singles",
+      "date": "2027-03-12",
+      "startTime": "16:55",
+      "table": "2号台",
+      "stage": "ko",
+      "roundLabel": "决赛",
+      "competitors": [
+        "半决赛第1场胜者",
+        "半决赛第2场胜者"
+      ],
+      "status": "scheduled",
+      "pending": true,
+      "origin": [
+        "半决赛第1场胜者",
+        "半决赛第2场胜者"
+      ],
+      "from": [
+        "m037",
+        "m038"
+      ]
+    }
+  ]
+}

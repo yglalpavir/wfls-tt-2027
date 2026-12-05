@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-05",
+  "note": "报名名单快照。线上报名写入后导出到本文件，再由生成器推导对阵与积分表；visible=false 的条目不在前台展示。",
+  "entries": [
+    { "regId": "e1001", "realName": "任峻贤", "grade": "高三", "className": "高三3班", "event": "singles", "seed": 1, "clubUid": 10009, "source": "committee" },
+    { "regId": "e1002", "realName": "付大卫", "grade": "高三", "className": "高三6班", "event": "singles", "seed": 2, "clubUid": 10001, "source": "committee" },
+    { "regId": "e1003", "realName": "谷子易", "grade": "高二", "className": "高二6班", "event": "singles", "seed": 3, "clubUid": 10003, "source": "committee" },
+    { "regId": "e1004", "realName": "龚雨煊", "grade": "高二", "className": "高二9班", "event": "singles", "seed": 4, "clubUid": 10002, "source": "committee" },
+    { "regId": "e1005", "realName": "姜子润", "grade": "高二", "className": "高二6班", "event": "singles", "seed": 5, "clubUid": 10004, "source": "committee" },
+    { "regId": "e1006", "realName": "任安喆", "grade": "高二", "className": "高二7班", "event": "singles", "seed": 6, "clubUid": 10008, "source": "committee" },
+    { "regId": "e1007", "realName": "梅哲宇", "grade": "高二", "className": "高二9班", "event": "singles", "seed": 7, "clubUid": 10011, "source": "committee" },
+    { "regId": "e1008", "realName": "魏罗瑞", "grade": "高三", "className": "高三4班", "event": "singles", "seed": 8, "clubUid": 10010, "source": "committee" },
+    { "regId": "e1009", "realName": "祁子傲", "grade": "高三", "className": "高三1班", "event": "singles", "seed": 9, "clubUid": 10007, "source": "committee" },
+    { "regId": "e1010", "realName": "陶锦源", "grade": "高二", "className": "高二4班", "event": "singles", "seed": 10, "clubUid": 10015, "source": "committee" },
+    { "regId": "e1011", "realName": "彭瀚明", "grade": "高二", "className": "高二2班", "event": "singles", "seed": 11, "clubUid": 10044, "source": "committee" },
+    { "regId": "e1012", "realName": "叶孟恒", "grade": "高二", "className": "高二5班", "event": "singles", "seed": 12, "clubUid": 10029, "source": "committee" },
+    { "regId": "e1013", "realName": "刘冠羽", "grade": "高二", "className": "高二1班", "event": "singles", "seed": 13, "clubUid": 10018, "source": "committee" },
+    { "regId": "e1014", "realName": "汪宁轩", "grade": "高二", "className": "高二3班", "event": "singles", "seed": 14, "clubUid": 10019, "source": "committee" },
+    { "regId": "e1015", "realName": "王思博", "grade": "高二", "className": "高二8班", "event": "singles", "seed": 15, "clubUid": 10020, "source": "committee" },
+    { "regId": "e1016", "realName": "孙钰鑫", "grade": "高三", "className": "高三5班", "event": "singles", "seed": 16, "clubUid": 10014, "source": "committee" },
+
+    { "regId": "e2001", "realName": "任峻贤", "grade": "高三", "className": "高三3班", "event": "team", "teamId": "t1", "teamName": "高三三班一队", "clubUid": 10009, "source": "committee" },
+    { "regId": "e2011", "realName": "孙钰鑫", "grade": "高三", "className": "高三5班", "event": "team", "teamId": "t1", "teamName": "高三三班一队", "clubUid": 10014, "source": "committee" },
+    { "regId": "e2012", "realName": "王成悦", "grade": "高三", "className": "高三4班", "event": "team", "teamId": "t1", "teamName": "高三三班一队", "clubUid": 10012, "source": "committee" },
+    { "regId": "e2002", "realName": "付大卫", "grade": "高三", "className": "高三6班", "event": "team", "teamId": "t2", "teamName": "高三六班代表队", "clubUid": 10001, "source": "committee" },
+    { "regId": "e2013", "realName": "魏罗瑞", "grade": "高三", "className": "高三4班", "event": "team", "teamId": "t2", "teamName": "高三六班代表队", "clubUid": 10010, "source": "committee" },
+    { "regId": "e2014", "realName": "祁子傲", "grade": "高三", "className": "高三1班", "event": "team", "teamId": "t2", "teamName": "高三六班代表队", "clubUid": 10007, "source": "committee" },
+    { "regId": "e2015", "realName": "陈瑜萱", "grade": "高三", "className": "高三2班", "event": "team", "teamId": "t2", "teamName": "高三六班代表队", "clubUid": 10000, "source": "committee" },
+    { "regId": "e2003", "realName": "谷子易", "grade": "高二", "className": "高二6班", "event": "team", "teamId": "t3", "teamName": "高二六班一队", "clubUid": 10003, "source": "committee" },
+    { "regId": "e2016", "realName": "姜子润", "grade": "高二", "className": "高二6班", "event": "team", "teamId": "t3", "teamName": "高二六班一队", "clubUid": 10004, "source": "committee" },
+    { "regId": "e2017", "realName": "彭一和", "grade": "高二", "className": "高二6班", "event": "team", "teamId": "t3", "teamName": "高二六班一队", "clubUid": 10006, "source": "committee" },
+    { "regId": "e2004", "realName": "龚雨煊", "grade": "高二", "className": "高二9班", "event": "team", "teamId": "t4", "teamName": "高二九班一队", "clubUid": 10002, "source": "committee" },
+    { "regId": "e2018", "realName": "梅哲宇", "grade": "高二", "className": "高二9班", "event": "team", "teamId": "t4", "teamName": "高二九班一队", "clubUid": 10011, "source": "committee" },
+    { "regId": "e2019", "realName": "任安喆", "grade": "高二", "className": "高二7班", "event": "team", "teamId": "t4", "teamName": "高二九班一队", "clubUid": 10008, "source": "committee" }
+  ]
+}

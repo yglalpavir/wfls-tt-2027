@@ -1,0 +1,128 @@
+/* ========================================
+   shared-partials.js - 全站共享导航 / 页脚 / 二维码模态
+   用法（页面内原地放置，脚本同步执行注入）：
+     <script src="js/shared-partials.js" data-partial="nav"></script>
+     <script src="js/shared-partials.js" data-partial="footer"></script>
+     <script src="js/shared-partials.js" data-partial="qr-modal"></script>
+   当前导航高亮由 js/common.js 的 highlightNavByPath() 在运行期处理，模板不写死 active。
+   ======================================== */
+(function () {
+    var NAV_HTML = [
+        '<nav class="navbar" id="navbar">',
+        '    <div class="nav-container">',
+        '        <a href="index.html" class="nav-logo">',
+        '            <span class="logo-icon"><i class="fa-solid fa-table-tennis-paddle-ball"></i></span>',
+        '            <span class="logo-text">WFLS TT 2027</span>',
+        '        </a>',
+        '        <ul class="nav-menu" id="navMenu">',
+        '            <li class="nav-item"><a href="index.html" class="nav-link">首页</a></li>',
+        '            <li class="nav-item"><a href="team.html" class="nav-link">团体赛</a></li>',
+        '            <li class="nav-item"><a href="singles.html" class="nav-link">个人赛</a></li>',
+        '            <li class="nav-item"><a href="committee.html" class="nav-link">赛事组委会</a></li>',
+        '            <li class="nav-item"><a href="news.html" class="nav-link">资讯</a></li>',
+        '            <li class="nav-item"><a href="enroll.html" class="nav-link">报名</a></li>',
+        '        </ul>',
+        '        <div class="nav-actions">',
+        '            <button class="search-toggle" id="searchToggle" type="button" aria-label="搜索">',
+        '                <i class="fa-solid fa-magnifying-glass"></i>',
+        '            </button>',
+        '            <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题">',
+        '                <span class="theme-ico-stack" aria-hidden="true">',
+        '                    <span class="theme-ico theme-ico-moon"><i class="fa-solid fa-moon"></i></span>',
+        '                    <span class="theme-ico theme-ico-sun"><i class="fa-solid fa-sun"></i></span>',
+        '                </span>',
+        '            </button>',
+        '            <a class="nav-account" id="navAccount" href="register.html">登录 / 注册</a>',
+        '        </div>',
+        '        <button class="hamburger" id="hamburger" type="button" aria-label="菜单" aria-expanded="false" aria-controls="navMenu">',
+        '            <span class="bar"></span>',
+        '            <span class="bar"></span>',
+        '            <span class="bar"></span>',
+        '        </button>',
+        '    </div>',
+        '</nav>'
+    ].join('\n');
+
+    var FOOTER_HTML = [
+        '<footer class="footer">',
+        '    <div class="container">',
+        '        <div class="footer-main">',
+        '            <div class="footer-brand">',
+        '                <a href="index.html" class="footer-brand-lockup">',
+        '                    <span class="footer-brand-name">WFLS Table Tennis Championship 2027</span>',
+        '                </a>',
+        '                <p class="footer-brand-line"><span>武汉外国语学校</span> · <span>湖北省武汉市</span></p>',
+        '                <p class="footer-brand-motto">挥拍逐梦，旋转青春</p>',
+        '            </div>',
+        '            <nav class="footer-col">',
+        '                <h3>赛事</h3>',
+        '                <ul class="footer-col-list">',
+        '                    <li><a href="index.html">首页</a></li>',
+        '                    <li><a href="schedule.html">赛程</a></li>',
+        '                    <li><a href="team.html">团体赛</a></li>',
+        '                    <li><a href="singles.html">个人赛</a></li>',
+        '                    <li><a href="results.html">比赛结果</a></li>',
+        '                </ul>',
+        '            </nav>',
+        '            <nav class="footer-col">',
+        '                <h3>参与</h3>',
+        '                <ul class="footer-col-list">',
+        '                    <li><a href="enroll.html">报名入口</a></li>',
+        '                    <li><a href="register.html">登录 / 注册</a></li>',
+        '                    <li><a href="entrants.html">报名表</a></li>',
+        '                    <li><a href="committee.html">赛事组委会</a></li>',
+        '                </ul>',
+        '            </nav>',
+        '            <nav class="footer-col">',
+        '                <h3>信息</h3>',
+        '                <ul class="footer-col-list">',
+        '                    <li><a href="news.html">最新资讯</a></li>',
+        '                    <li><a href="rules.html">赛制说明</a></li>',
+        '                    <li><a href="https://yglalpavir.github.io/wfls-tt-club/" target="_blank" rel="noopener">社团官网</a></li>',
+        '                    <li><a href="https://yglalpavir.github.io/wfls-tt-club/ranking.html" target="_blank" rel="noopener">社团积分排名</a></li>',
+        '                </ul>',
+        '            </nav>',
+        '        </div>',
+        '        <div class="footer-bottom">',
+        '            <div class="footer-follow">',
+        '                <span class="footer-follow-label">关注我们</span>',
+        '                <div class="footer-social">',
+        '                    <button type="button" class="footer-social-btn" data-qr-open aria-label="社团 QQ 群二维码">',
+        '                        <i class="fa-solid fa-qrcode"></i>',
+        '                    </button>',
+        '                    <a href="https://github.com/yglalpavir" target="_blank" rel="noopener" class="footer-social-btn" aria-label="GitHub">',
+        '                        <i class="fa-brands fa-github"></i>',
+        '                    </a>',
+        '                </div>',
+        '            </div>',
+        '            <div class="footer-legal">',
+        '                <a href="rules.html">赛制说明</a>',
+        '                <a href="committee.html">组委会</a>',
+        '            </div>',
+        '            <p class="footer-copy">&copy;2027 WFLS Table Tennis Club. All rights reserved</p>',
+        '        </div>',
+        '    </div>',
+        '</footer>'
+    ].join('\n');
+
+    var QR_MODAL_HTML = [
+        '<div class="modal-overlay" id="modalOverlay">',
+        '    <div class="modal-content glass-card">',
+        '        <button class="modal-close" id="modalClose" type="button" aria-label="关闭">&times;</button>',
+        '        <h3>社团 QQ 群</h3>',
+        '        <p>扫码加入社团 QQ 群，比赛通知与战报都会在这里发布。</p>',
+        '        <div class="qr-image-wrapper">',
+        '            <img src="https://yglalpavir.github.io/wfls-tt-club/Assets/images/qr-code.jpg" alt="社团 QQ 群二维码" class="qr-real-image" loading="lazy">',
+        '        </div>',
+        '        <p class="modal-note">二维码由社团定期更新；长期未更新时请联系组委会。</p>',
+        '    </div>',
+        '</div>'
+    ].join('\n');
+
+    var PARTIALS = { nav: NAV_HTML, footer: FOOTER_HTML, 'qr-modal': QR_MODAL_HTML };
+
+    var script = document.currentScript;
+    if (!script) return;
+    var html = PARTIALS[script.getAttribute('data-partial')];
+    if (html) script.insertAdjacentHTML('beforebegin', html);
+})();

@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "note": "比赛结果。每条形如 {scheduleId, date, event, winner, loser, score, games, walkover, note}；score 为胜者视角总局分，games 为逐局比分（同样胜者视角）。弃权场次 score 记 3-0、不带 games。",
+  "results": [
+    {
+      "scheduleId": "m001",
+      "date": "2027-03-08",
+      "event": "team",
+      "winner": "高三三班一队",
+      "loser": "高二九班一队",
+      "score": "3-1",
+      "games": ["11-7", "9-11", "11-6", "11-8"],
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m002",
+      "date": "2027-03-08",
+      "event": "team",
+      "winner": "高三六班代表队",
+      "loser": "高二六班一队",
+      "score": "3-2",
+      "games": ["11-9", "8-11", "11-7", "7-11", "11-6"],
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m003",
+      "date": "2027-03-08",
+      "event": "team",
+      "winner": "高三三班一队",
+      "loser": "高二六班一队",
+      "score": "3-0",
+      "games": ["11-5", "11-8", "11-6"],
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m004",
+      "date": "2027-03-08",
+      "event": "team",
+      "winner": "高二九班一队",
+      "loser": "高三六班代表队",
+      "score": "3-2",
+      "games": ["9-11", "11-8", "11-13", "11-7", "11-9"],
+      "unit": "team"
+    },
+    {
+      "scheduleId": "m005",
+      "date": "2027-03-08",
+      "event": "singles",
+      "winner": "任峻贤",
+      "loser": "孙钰鑫",
+      "score": "3-0",
+      "games": ["11-6", "11-4", "11-8"]
+    },
+    {
+      "scheduleId": "m006",
+      "date": "2027-03-08",
+      "event": "singles",
+      "winner": "魏罗瑞",
+      "loser": "祁子傲",
+      "score": "3-1",
+      "games": ["11-9", "7-11", "11-8", "11-5"]
+    },
+    {
+      "scheduleId": "m007",
+      "date": "2027-03-08",
+      "event": "singles",
+      "winner": "付大卫",
+      "loser": "王思博",
+      "score": "3-0",
+      "games": ["11-7", "11-6", "11-9"]
+    },
+    {
+      "scheduleId": "m008",
+      "date": "2027-03-08",
+      "event": "singles",
+      "winner": "梅哲宇",
+      "loser": "陶锦源",
+      "score": "3-2",
+      "games": ["11-13", "11-9", "9-11", "11-6", "11-8"]
+    }
+  ]
+}

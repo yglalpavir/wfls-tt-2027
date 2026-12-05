@@ -1,0 +1,26 @@
+# ===== 依赖与缓存 =====
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ===== 编辑器 =====
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ===== 本机凭据（绝不入库）=====
+# Supabase service_role key 只放在本机 .env，用于导出报名名单 / 重置密码
+.env
+tools/.env
+tools/.export-state.json
+
+# ===== 部署时生成的产物 =====
+# 与社团主站一致：生成物不进仓库，部署工作流现场生成
+data/render/          # 首页/赛程的前端渲染缓存（如启用）
+
+# ===== 本地调试 =====
+.preview/
+*.log
