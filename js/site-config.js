@@ -6,10 +6,11 @@
    anon key 是公开的（受 RLS 约束），service_role key 绝不写在这里。
    ======================================== */
 window.SITE_CONFIG = {
-    // Supabase 项目地址，形如 https://xxxxxxxx.supabase.co ；留空 = 未接入
-    SUPABASE_URL: '',
-    // Supabase anon public key（Project Settings → API）
-    SUPABASE_ANON_KEY: '',
+    // Supabase 项目地址（Project Settings → API → Project URL）；留空 = 未接入
+    SUPABASE_URL: 'https://calbmqtknxnvpluazvfl.supabase.co',
+    // 可公开的 publishable key（publishable / anon 都是设计上公开的，受 RLS 约束）
+    // 绝不能把 service_role / secret key 填在这里
+    SUPABASE_ANON_KEY: 'sb_publishable_I7YvmB2gfnb_lEA8ROLAGg_4VYumNeb',
 
     // 社团积分主站（用于「从社团名册选择我」与选手页跳转）
     CLUB_SITE: 'https://yglalpavir.github.io/wfls-tt-club',
