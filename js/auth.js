@@ -21,12 +21,14 @@ const TT_AUTH = (function () {
 
     function ready() { return supabaseReady(); }
 
-    /** 懒加载 Supabase SDK（CDN 全局 supabase） */
+    /** 懒加载 Supabase SDK（CDN 全局 supabase）
+     *  版本要求 ≥2.7x：新项目签发的 `sb_publishable_...` 新格式 key 只有新 SDK 认，
+     *  旧版（如 2.45）会把新 key 当 JWT 解析而失败。 */
     function ensureSdk() {
         return new Promise((resolve, reject) => {
             if (window.supabase && window.supabase.createClient) return resolve(window.supabase);
             const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+            s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js';
             s.crossOrigin = 'anonymous';
             s.onload = () => resolve(window.supabase);
             s.onerror = () => reject(new Error('sdk'));
