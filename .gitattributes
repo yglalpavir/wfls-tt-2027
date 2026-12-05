@@ -1,0 +1,6 @@
+# 统一 LF：生成器（Python）写出的文件在 Linux CI 与 Windows 本地必须逐字节一致，
+# 否则 build_derived.py --check / sync_content.py --check 会因 CRLF 误报漂移。
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.svg text

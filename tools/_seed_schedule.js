@@ -69,7 +69,12 @@ groups.forEach(g => {
 });
 
 function slot(day, tableIdx, timeIdx) {
-    return { date: days[day - 1].date, table: (tableIdx + 1) + '号台', startTime: ['16:30', '16:55', '17:20', '17:45', '18:10'][timeIdx] };
+    const TIMES = ['16:30', '16:50', '17:10', '17:30', '17:50', '18:10', '18:30', '18:50'];
+    return {
+        date: days[day - 1].date,
+        table: (tableIdx + 1) + '号台',
+        startTime: TIMES[Math.min(timeIdx, TIMES.length - 1)]
+    };
 }
 
 // Day1：团体 RR 第 1-2 轮（4 场）+ 单打每组第 1 轮（8 场）
@@ -107,11 +112,10 @@ ko.forEach(k => dayPlan[k.day].push({
 let seq = 0;
 days.forEach(d => {
     const list = dayPlan[d.day];
+    // 每两个球台共用一个时间槽，按整日顺序递增；具体时刻由组委会按需微调
     list.forEach((m, i) => {
         seq++;
-        const timeIdx = Math.floor(i / 2) % 5;
-        const tableIdx = i % 2;
-        const s = slot(d.day, tableIdx, timeIdx);
+        const s = slot(d.day, i % 2, Math.floor(i / 2));
         const rec = {
             id: 'm' + String(seq).padStart(3, '0'),
             event: m.event,

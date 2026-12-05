@@ -41,7 +41,8 @@ def write_atomic(name, payload):
 
 def run(script, *args):
     proc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", script), *args],
-                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+                          cwd=ROOT, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
 
 

@@ -328,6 +328,42 @@ def check_sitemap():
         fail("sitemap.xml 不应收录 admin.html")
     if "https://yglalpavir.github.io/wfls-tt-2027/" not in text:
         fail("sitemap.xml 的站点域名不正确")
+    # 反向：仓库里存在的公开页必须都进了 sitemap
+    public = {"index.html", "schedule.html", "results.html", "team.html", "singles.html",
+              "entrants.html", "rules.html", "committee.html", "news.html", "news-detail.html",
+              "enroll.html", "register.html"}
+    import re as _re
+    listed = set(_re.findall(r"<loc>[^<]*/([^/<]+\.html)</loc>", text))
+    missing = sorted(public - listed)
+    if missing:
+        fail("sitemap.xml 缺少公开页面: " + ", ".join(missing))
+
+
+NOINDEX_PAGES = ["admin.html", "404.html"]
+
+
+def check_html_pages():
+    """公开页与维护页的基本约束：维护页必须 noindex，且不得出现在导航/页脚模板里。"""
+    part = os.path.join(ROOT, "js", "shared-partials.js")
+    if os.path.exists(part):
+        with open(part, "r", encoding="utf-8") as fh:
+            shared = fh.read()
+        for page in NOINDEX_PAGES:
+            if page in shared:
+                fail("js/shared-partials.js 不应把 %s 放进导航/页脚" % page)
+    for page in NOINDEX_PAGES:
+        path = os.path.join(ROOT, page)
+        if not os.path.exists(path):
+            fail("缺少页面 %s" % page)
+            continue
+        with open(path, "r", encoding="utf-8") as fh:
+            html = fh.read()
+        if "noindex" not in html:
+            fail("%s 必须带 noindex" % page)
+    for page in ["index.html", "team.html", "singles.html", "enroll.html", "register.html"]:
+        path = os.path.join(ROOT, page)
+        if not os.path.exists(path):
+            fail("缺少页面 %s" % page)
 
 
 def main():
@@ -345,6 +381,7 @@ def main():
     check_draws(draws, by_id)
     check_committee(committee)
     check_sitemap()
+    check_html_pages()
 
     for w in WARNS:
         print("  [WARN] " + w)

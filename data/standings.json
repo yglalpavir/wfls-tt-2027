@@ -5,6 +5,7 @@
     {
       "name": "A",
       "advance": 2,
+      "complete": false,
       "rows": [
         {
           "name": "任峻贤",
@@ -17,7 +18,7 @@
           "pointsLost": 18,
           "walkovers": 0,
           "rank": 1,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 3,
           "pointsDiff": 15
         },
@@ -32,7 +33,7 @@
           "pointsLost": 33,
           "walkovers": 0,
           "rank": 2,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 2,
           "pointsDiff": 7
         },
@@ -71,6 +72,7 @@
     {
       "name": "B",
       "advance": 2,
+      "complete": false,
       "rows": [
         {
           "name": "付大卫",
@@ -83,7 +85,7 @@
           "pointsLost": 22,
           "walkovers": 0,
           "rank": 1,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 3,
           "pointsDiff": 11
         },
@@ -98,7 +100,7 @@
           "pointsLost": 47,
           "walkovers": 0,
           "rank": 2,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 1,
           "pointsDiff": 6
         },
@@ -137,6 +139,7 @@
     {
       "name": "C",
       "advance": 2,
+      "complete": false,
       "rows": [
         {
           "name": "谷子易",
@@ -149,12 +152,12 @@
           "pointsLost": 0,
           "walkovers": 0,
           "rank": 1,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 0,
           "pointsDiff": 0
         },
         {
-          "name": "汪宁轩",
+          "name": "任安喆",
           "played": 0,
           "won": 0,
           "lost": 0,
@@ -164,12 +167,12 @@
           "pointsLost": 0,
           "walkovers": 0,
           "rank": 2,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 0,
           "pointsDiff": 0
         },
         {
-          "name": "任安喆",
+          "name": "彭瀚明",
           "played": 0,
           "won": 0,
           "lost": 0,
@@ -184,7 +187,7 @@
           "pointsDiff": 0
         },
         {
-          "name": "彭瀚明",
+          "name": "汪宁轩",
           "played": 0,
           "won": 0,
           "lost": 0,
@@ -203,6 +206,7 @@
     {
       "name": "D",
       "advance": 2,
+      "complete": false,
       "rows": [
         {
           "name": "龚雨煊",
@@ -215,12 +219,12 @@
           "pointsLost": 0,
           "walkovers": 0,
           "rank": 1,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 0,
           "pointsDiff": 0
         },
         {
-          "name": "刘冠羽",
+          "name": "姜子润",
           "played": 0,
           "won": 0,
           "lost": 0,
@@ -230,12 +234,12 @@
           "pointsLost": 0,
           "walkovers": 0,
           "rank": 2,
-          "qualified": true,
+          "qualified": false,
           "gamesDiff": 0,
           "pointsDiff": 0
         },
         {
-          "name": "姜子润",
+          "name": "叶孟恒",
           "played": 0,
           "won": 0,
           "lost": 0,
@@ -250,7 +254,7 @@
           "pointsDiff": 0
         },
         {
-          "name": "叶孟恒",
+          "name": "刘冠羽",
           "played": 0,
           "won": 0,
           "lost": 0,
@@ -269,6 +273,7 @@
   ],
   "team": {
     "name": "团体",
+    "complete": false,
     "rows": [
       {
         "name": "高三三班一队",
@@ -281,7 +286,7 @@
         "pointsLost": 51,
         "walkovers": 0,
         "rank": 1,
-        "qualified": true,
+        "qualified": false,
         "gamesDiff": 5,
         "pointsDiff": 24
       },
@@ -296,7 +301,7 @@
         "pointsLost": 97,
         "walkovers": 0,
         "rank": 2,
-        "qualified": true,
+        "qualified": false,
         "gamesDiff": 0,
         "pointsDiff": -1
       },

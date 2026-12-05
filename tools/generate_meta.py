@@ -25,7 +25,7 @@ if hasattr(sys.stdout, "reconfigure"):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = "https://yglalpavir.github.io/wfls-tt-2027/"
 
-# 公开、可收录页面（admin.html / 草稿不进这里）
+# 公开、可收录页面（admin.html / 404 不进这里）
 PAGES = [
     "index.html",
     "schedule.html",
@@ -36,6 +36,7 @@ PAGES = [
     "rules.html",
     "committee.html",
     "news.html",
+    "news-detail.html",
     "enroll.html",
     "register.html",
 ]

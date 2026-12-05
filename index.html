@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>(function(){try{var t=localStorage.getItem("wfls-tt-theme");var d=t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark-mode");}catch(e){}})()</script>
+    <meta name="description" content="武汉外国语学校2027年校乒乓球锦标赛官网：最新战报、实时晋级树、赛程前瞻与比赛资讯。">
+    <meta name="keywords" content="武汉外国语学校,乒乓球,校锦标赛,2027,WFLS,Table Tennis">
+    <meta name="author" content="WFLS Table Tennis Club">
+    <meta name="robots" content="index, follow">
+    <meta property="og:title" content="武汉外国语学校2027年校乒乓球锦标赛">
+    <meta property="og:description" content="最新战报、实时晋级树、赛程前瞻与比赛资讯。">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://yglalpavir.github.io/wfls-tt-2027/">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://yglalpavir.github.io/wfls-tt-2027/">
+    <link rel="alternate" type="application/rss+xml" title="2027 校乒乓球锦标赛 · 资讯" href="feed.xml">
+    <title>武汉外国语学校2027年校乒乓球锦标赛 | WFLS TT 2027</title>
+    <link rel="icon" type="image/svg+xml" href="Assets/files/favicon_4DA3FF.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="tournament.css">
+</head>
+<body>
+<noscript><div style="padding:10px;text-align:center;background:#b91c1c;color:#fff;font-size:0.9rem;">本站需要启用 JavaScript 才能加载赛程与赛果数据。This site requires JavaScript to load data.</div></noscript>
+
+    <script src="js/shared-partials.js" data-partial="nav"></script>
+
+    <div class="search-overlay" id="searchOverlay">
+        <div class="search-modal glass-card">
+            <div class="search-header">
+                <div class="search-input-wrapper">
+                    <i class="fa-solid fa-magnifying-glass search-input-icon"></i>
+                    <input type="text" class="search-input" placeholder="搜索资讯、选手、队伍、场次…" autocomplete="off">
+                    <button class="search-clear" type="button" aria-label="清空"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <button class="search-close-btn" type="button" aria-label="关闭搜索"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="search-results">
+                <div class="search-placeholder">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <p>输入关键词开始搜索</p>
+                    <p class="search-hint">可搜索资讯、选手、队伍、场次</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <section class="hero tt-hero">
+        <div class="hero-decor" aria-hidden="true">
+            <div class="hero-orb hero-orb-1"></div>
+            <div class="hero-orb hero-orb-2"></div>
+            <div class="hero-ring hero-ring-1"></div>
+        </div>
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+            <span class="hero-kicker"><span class="hero-kicker-line"></span>WFLS Table Tennis · 2027<span class="hero-kicker-line"></span></span>
+            <h1 class="hero-title">武汉外国语学校<br><span class="hero-title-accent">2027 年校乒乓球锦标赛</span></h1>
+            <p class="hero-slogan">小组赛 · 淘汰赛 · 团体赛，全程赛程与赛果实时更新</p>
+            <div class="hero-cta">
+                <a href="#results" class="btn btn-primary btn-hero">查看战报 <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="enroll.html" class="btn btn-outline btn-hero">报名参赛 <i class="fa-solid fa-plus"></i></a>
+            </div>
+        </div>
+        <div class="tt-hero-bar" data-tt="hero"><span class="tt-hero-meta">赛程加载中…</span></div>
+    </section>
+
+    <!-- 1. 最新战报 -->
+    <section class="section tt-section" id="results">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Latest Results</span>
+                <h2 class="section-title">最新战报</h2>
+                <p class="section-desc">最近三个比赛日的全部比赛结果，按日分组，点开可看逐局比分</p>
+            </div>
+            <div class="tt-panel glass-card" data-expand-scope>
+                <div data-tt="results"></div>
+                <a class="tt-panel-more" href="results.html">查看全部比赛结果 <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 实时晋级树状图 -->
+    <section class="section tt-section tt-section-alt" id="bracket">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Live Bracket</span>
+                <h2 class="section-title">实时晋级树</h2>
+                <p class="section-desc">小组赛阶段看各组积分表，淘汰赛阶段看当前轮次的对阵与下一轮去向</p>
+            </div>
+            <div class="tt-panel glass-card">
+                <div data-tt="stage" data-event="singles"></div>
+                <a class="tt-panel-more" href="singles.html">个人赛完整页 <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. 赛程前瞻 -->
+    <section class="section tt-section" id="upcoming">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Up Next</span>
+                <h2 class="section-title">赛程前瞻</h2>
+                <p class="section-desc">接下来三个自然日的所有比赛；没有安排的日子会明确标注「无比赛」</p>
+            </div>
+            <div class="tt-panel glass-card" data-expand-scope>
+                <div data-tt="upcoming"></div>
+                <a class="tt-panel-more" href="schedule.html">完整赛程 <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. 最新资讯 -->
+    <section class="section tt-section tt-section-alt" id="news">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">News</span>
+                <h2 class="section-title">最新资讯</h2>
+                <p class="section-desc">比赛时间与场地变更、战报和公告都会出现在这里</p>
+            </div>
+            <div class="tt-panel glass-card" data-expand-scope>
+                <div data-tt="news"></div>
+                <a class="tt-panel-more" href="news.html">查看全部资讯 <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </div>
+    </section>
+
+    <script src="js/shared-partials.js" data-partial="footer"></script>
+    <script src="js/shared-partials.js" data-partial="qr-modal"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
+    <script src="js/site-config.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/draws-core.js"></script>
+    <script src="js/draws-viewer.js"></script>
+    <script src="js/tournament.js"></script>
+</body>
+</html>

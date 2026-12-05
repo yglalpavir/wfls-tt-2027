@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>(function(){try{var t=localStorage.getItem("wfls-tt-theme");var d=t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark-mode");}catch(e){}})()</script>
+    <meta name="description" content="组委会控制台。">
+    <meta name="robots" content="noindex, nofollow">
+    <title>组委会控制台 | WFLS TT 2027</title>
+    <link rel="icon" type="image/svg+xml" href="Assets/files/favicon_4DA3FF.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="tournament.css">
+</head>
+<body>
+<noscript><div style="padding:10px;text-align:center;background:#b91c1c;color:#fff;">控制台需要启用 JavaScript。</div></noscript>
+
+    <script src="js/shared-partials.js" data-partial="nav"></script>
+
+    <section class="page-hero"><div class="page-hero-overlay"></div>
+        <div class="page-hero-content">
+            <span class="section-tag">Committee</span>
+            <h1>组委会控制台</h1>
+            <p>代报 · 名单核对 · 移除报名</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div id="adminGate" hidden></div>
+            <div id="adminRoot" hidden>
+                <div class="tt-block">
+                    <div class="tt-block-head"><h2>代报一条报名</h2><p id="adminStats"></p></div>
+                    <div class="tt-form-card" style="max-width:720px;margin:0;">
+                        <form id="adminForm">
+                            <div class="tt-form-row"><label for="adminEvent">项目</label>
+                                <select id="adminEvent" name="event">
+                                    <option value="singles">单打</option>
+                                    <option value="team">团体</option>
+                                </select>
+                            </div>
+                            <div class="tt-form-row"><label for="adminName">真实姓名</label><input id="adminName" name="realName" required></div>
+                            <div class="tt-form-row"><label for="adminGrade">年级</label><input id="adminGrade" name="grade" required placeholder="高一 / 高二 / 高三"></div>
+                            <div class="tt-form-row"><label for="adminClass">班级</label><input id="adminClass" name="className" required placeholder="例如 高二6班"></div>
+                            <div class="tt-form-row"><label for="adminTeam">所属队伍 ID（团体赛才填）</label><input id="adminTeam" name="teamId" placeholder="留空表示尚未分配"></div>
+                            <div class="tt-form-actions"><button type="submit" class="btn btn-primary btn-sm">添加</button></div>
+                            <div class="tt-form-msg" id="adminMsg"></div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="tt-block">
+                    <div class="tt-block-head"><h2>有效报名</h2><p>移除后对方可以重新报名</p></div>
+                    <div class="tt-panel glass-card"><div id="adminTable"></div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script src="js/shared-partials.js" data-partial="footer"></script>
+    <script src="js/shared-partials.js" data-partial="qr-modal"></script>
+    <script src="js/site-config.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/draws-core.js"></script>
+    <script src="js/tournament.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

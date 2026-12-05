@@ -1,0 +1,13 @@
+﻿User-agent: *
+Allow: /
+
+# 赛事素材（照片、海报）不参与图片索引
+Disallow: /Assets/
+
+# 组委会控制台：维护者专用
+Disallow: /admin.html
+
+# 注意：不屏蔽 /data/ —— 本站内容全部由前端 fetch data/*.json 渲染，
+# 屏蔽数据源等于让搜索引擎只能看到空壳页面。
+
+Sitemap: https://yglalpavir.github.io/wfls-tt-2027/sitemap.xml

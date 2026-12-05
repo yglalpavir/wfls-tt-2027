@@ -112,6 +112,12 @@ def build_standings(tournament, entrants, schedule, results):
     by_id = {m["id"]: m for m in matches}
     groups = OrderedDict()
 
+    # 并列时的顺序：优先按报名种子（有种子即按种子），否则按赛程出现顺序
+    seed_of = {}
+    for e in (entrants or {}).get("entries") or []:
+        if e.get("event") == "singles" and e.get("seed"):
+            seed_of[e["realName"]] = int(e["seed"])
+
     # 分组名单来自赛程（group 字段），保持赛程里的出现顺序
     for m in matches:
         if m.get("event") != "singles" or m.get("stage") != "group":
@@ -139,13 +145,19 @@ def build_standings(tournament, entrants, schedule, results):
 
     out_groups = []
     for g, rows in rows_by_group.items():
-        ordered = sort_rows(rows, groups[g])
+        # 排序 hint：有种子按种子，没有种子的排在后面（保持赛程顺序）
+        hint = sorted(groups[g], key=lambda n: (seed_of.get(n, 999), groups[g].index(n)))
+        ordered = sort_rows(rows, hint)
+        expected = len(groups[g]) * (len(groups[g]) - 1) // 2
+        played = sum(r["played"] for r in rows) // 2
+        complete = played >= expected and expected > 0
         for i, row in enumerate(ordered):
             row["rank"] = i + 1
-            row["qualified"] = i < advance
+            # 出线标记只在该组打完之后才有意义，避免 0 场就显示「出线」
+            row["qualified"] = bool(complete and i < advance)
             row["gamesDiff"] = row["gamesWon"] - row["gamesLost"]
             row["pointsDiff"] = row["pointsWon"] - row["pointsLost"]
-        out_groups.append({"name": g, "advance": advance, "rows": ordered})
+        out_groups.append({"name": g, "advance": advance, "complete": complete, "rows": ordered})
 
     # 团体赛：整体排名（同口径）
     team_names = []
@@ -165,9 +177,12 @@ def build_standings(tournament, entrants, schedule, results):
         if w in team_index and l in team_index:
             apply_result(team_index[w], team_index[l], res)
     team_ordered = sort_rows(team_rows, team_names)
+    team_played = sum(r["played"] for r in team_rows) // 2
+    team_expected = len(team_names) * (len(team_names) - 1) // 2
+    team_complete = team_expected > 0 and team_played >= team_expected
     for i, row in enumerate(team_ordered):
         row["rank"] = i + 1
-        row["qualified"] = i < 2
+        row["qualified"] = bool(team_complete and i < 2)
         row["gamesDiff"] = row["gamesWon"] - row["gamesLost"]
         row["pointsDiff"] = row["pointsWon"] - row["pointsLost"]
 
@@ -175,7 +190,7 @@ def build_standings(tournament, entrants, schedule, results):
         "version": 1,
         "generatedFrom": "data/schedule.json + data/results.json",
         "groups": out_groups,
-        "team": {"name": "团体", "rows": team_ordered},
+        "team": {"name": "团体", "complete": team_complete, "rows": team_ordered},
     }
 
 
@@ -186,8 +201,39 @@ def note_card(cid, col, order, text):
     return {"id": cid, "type": "note", "col": col, "row": 0, "round": col, "order": order, "text": text}
 
 
+def _card_for(m, res, col, order, names):
+    """把一条赛程 + 可选结果转成 v3 match 卡片。"""
+    card = {
+        "id": m["id"],
+        "col": col,
+        "row": order * 2,
+        "round": col,
+        "order": order,
+        "player1": {"name": names[0]},
+        "player2": {"name": names[1]},
+        "score": (res or {}).get("score", ""),
+        "games": (res or {}).get("games", []),
+        "winner": None,
+        "status": "final" if res else "scheduled",
+    }
+    if m.get("date") and m.get("startTime"):
+        card["time"] = "%s %s" % (m.get("date"), m.get("startTime"))
+    if res:
+        if res.get("winner") == names[0]:
+            card["winner"] = 1
+        elif res.get("winner") == names[1]:
+            card["winner"] = 2
+    return card
+
+
 def build_draw(event, tournament, entrants, schedule, results, standings):
-    """构造 v3 晋级图：小组赛列（每组一列单循环）+ 淘汰赛列。"""
+    """构造 v3 晋级图 = **只含淘汰赛**。
+
+    小组赛的对阵归属已由各小组积分表（standings.json）表达，
+    这里只排淘汰赛：个人赛 八强 → 半决赛 → 决赛/季军赛；
+    团体赛 决赛/季军赛。未定对阵保留「A组第1」「八强赛第1场胜者」等占位文本，
+    小组赛结束后由组委会把这些占位换成真实姓名（并用 tools/record_result.py 录结果）。
+    """
     matches = [m for m in (schedule.get("matches") or []) if m.get("event") == event]
     by_id = {m["id"]: m for m in matches}
     res_by_id = {}
@@ -195,152 +241,56 @@ def build_draw(event, tournament, entrants, schedule, results, standings):
         if r.get("event") == event and r.get("scheduleId") in by_id:
             res_by_id[r["scheduleId"]] = r
 
+    ko = [m for m in matches if m.get("stage") == "ko"]
+
+    def ko_rank(m):
+        label = m.get("roundLabel") or ""
+        # 同一列内：决赛排在季军赛之前，其余按时间
+        return 1 if label.startswith("季军") else 0
+
+    ko.sort(key=lambda m: (m.get("date") or "", m.get("startTime") or "", ko_rank(m), m.get("id") or ""))
+
     cards = []
     connections = []
     roundLabels = {}
-    mid = 1
 
-    def new_id():
-        nonlocal mid
-        v = "m%d" % mid
-        mid += 1
-        return v
+    def col_of(m):
+        label = m.get("roundLabel") or ""
+        if event != "singles":
+            return 0
+        if label.startswith("八强"):
+            return 0
+        if label.startswith("半决赛"):
+            return 1
+        # 决赛与季军赛同处最后一列：两条线都从半决赛向右引出，不会在半决赛列里绕回
+        return 2
 
-    if event == "singles":
-        group_names = [g["name"] for g in standings.get("groups") or []]
-        for gi, g in enumerate(standings.get("groups") or []):
-            roundLabels[str(gi)] = "%s组" % g["name"]
-            cards.append(note_card("g%d" % (gi + 1), gi, 0, "%s组 单循环" % g["name"]))
-            group_match_ids = [m["id"] for m in matches if m.get("stage") == "group" and m.get("group") == g["name"]]
-            group_match_ids.sort(key=lambda mid_: (by_id[mid_].get("startTime") or "", mid_))
-            for order, sid in enumerate(group_match_ids, start=1):
-                m = by_id[sid]
-                r = res_by_id.get(sid)
-                card = {
-                    "id": sid,
-                    "col": gi,
-                    "row": order * 2,
-                    "round": gi,
-                    "order": order,
-                    "player1": {"name": (m.get("competitors") or ["", ""])[0]},
-                    "player2": {"name": (m.get("competitors") or ["", ""])[1]},
-                    "score": (r or {}).get("score", ""),
-                    "games": (r or {}).get("games", []),
-                    "winner": None,
-                }
-                if r:
-                    if r.get("winner") == card["player1"]["name"]:
-                        card["winner"] = 1
-                    elif r.get("winner") == card["player2"]["name"]:
-                        card["winner"] = 2
-                    card["status"] = "final"
-                else:
-                    card["status"] = "scheduled"
-                cards.append(card)
+    label_map = {0: "八强赛", 1: "半决赛", 2: "决赛 / 季军赛"} if event == "singles" else {0: "决赛 / 季军赛"}
 
-        # 淘汰赛：按赛程里的 roundLabel 分列
-        ko = [m for m in matches if m.get("stage") == "ko"]
-        ko.sort(key=lambda m: (m.get("date") or "", m.get("startTime") or "", m.get("id") or ""))
-        col_of = {}
-        label_of = {}
-        base_col = len(group_names)
-        for m in ko:
-            label = m.get("roundLabel") or ""
-            if label.startswith("八强"):
-                col = base_col
-            elif label.startswith("半决赛"):
-                col = base_col + 1
-            else:
-                col = base_col + 2
-            col_of[m["id"]] = col
-            label_of.setdefault(col, "淘汰赛" if col == base_col else ("半决赛" if col == base_col + 1 else "决赛"))
-        for col in sorted(set(col_of.values())):
-            roundLabels[str(col)] = label_of.get(col, "淘汰赛")
+    order_by_col = {}
+    for m in ko:
+        col = col_of(m)
+        roundLabels[str(col)] = label_map.get(col, "淘汰赛")
+        order_by_col[col] = order_by_col.get(col, 0) + 1
+        cards.append(_card_for(m, res_by_id.get(m["id"]), col, order_by_col[col],
+                               m.get("competitors") or ["待定", "待定"]))
 
-        order_by_col = {}
-        prev_ids = {}
-        for m in ko:
-            col = col_of[m["id"]]
-            order = order_by_col.get(col, 0) + 1
-            order_by_col[col] = order
-            r = res_by_id.get(m["id"])
-            names = m.get("competitors") or ["待定", "待定"]
-            card = {
-                "id": m["id"],
-                "col": col,
-                "row": order * 2,
-                "round": col,
-                "order": order,
-                "player1": {"name": names[0]},
-                "player2": {"name": names[1]},
-                "score": (r or {}).get("score", ""),
-                "games": (r or {}).get("games", []),
-                "winner": None,
-                "status": "final" if r else "scheduled",
-                "time": "%s %s" % (m.get("date", ""), m.get("startTime", "")),
-            }
-            if r:
-                if r.get("winner") == names[0]:
-                    card["winner"] = 1
-                elif r.get("winner") == names[1]:
-                    card["winner"] = 2
-            cards.append(card)
-            prev_ids.setdefault(col, []).append(m["id"])
-        # 连线：由赛程里的 from 直接给出（半决赛 ← 八强赛，决赛 ← 半决赛）
-        for m in ko:
-            for src in m.get("from") or []:
-                if src in by_id:
-                    connections.append({"from": src, "to": m["id"]})
-    else:
-        # 团体赛：一列单循环 + 决赛/季军赛
-        roundLabels["0"] = "团体循环"
-        roundLabels["1"] = "决赛 / 季军赛"
-        cards.append(note_card("g1", 0, 0, "团体赛 单循环"))
-        tm = [m for m in matches if m.get("stage") == "group"]
-        tm.sort(key=lambda m: (m.get("startTime") or "", m.get("id") or ""))
-        for order, m in enumerate(tm, start=1):
-            r = res_by_id.get(m["id"])
-            names = m.get("competitors") or ["", ""]
-            card = {
-                "id": m["id"], "col": 0, "row": order * 2, "round": 0, "order": order,
-                "player1": {"name": names[0]}, "player2": {"name": names[1]},
-                "score": (r or {}).get("score", ""), "games": (r or {}).get("games", []), "winner": None,
-                "status": "final" if r else "scheduled",
-            }
-            if r:
-                if r.get("winner") == names[0]:
-                    card["winner"] = 1
-                elif r.get("winner") == names[1]:
-                    card["winner"] = 2
-            cards.append(card)
-        ko_team = [m for m in matches if m.get("stage") == "ko"]
-        ko_team.sort(key=lambda m: (m.get("startTime") or "", m.get("id") or ""))
-        for order, m in enumerate(ko_team, start=1):
-            r = res_by_id.get(m["id"])
-            names = (m.get("competitors") or ["待定", "待定"])
-            card = {
-                "id": m["id"], "col": 1, "row": order * 4, "round": 1, "order": order,
-                "player1": {"name": names[0]}, "player2": {"name": names[1]},
-                "score": (r or {}).get("score", ""), "games": (r or {}).get("games", []), "winner": None,
-                "status": "final" if r else "scheduled",
-            }
-            if r:
-                if r.get("winner") == names[0]:
-                    card["winner"] = 1
-                elif r.get("winner") == names[1]:
-                    card["winner"] = 2
-            cards.append(card)
+    for m in ko:
+        for src in m.get("from") or []:
+            if src in by_id:
+                connections.append({"from": src, "to": m["id"]})
 
     cols = max([c.get("col", 0) for c in cards] or [0]) + 1
     rows = max([c.get("row", 0) for c in cards] or [0]) + 3
-    title = "2027 校锦标赛 · " + ("个人赛" if event == "singles" else "团体赛")
+    title = "2027 校锦标赛 · " + ("个人赛淘汰赛" if event == "singles" else "团体赛决赛")
     return {
         "id": "d-" + event,
         "version": 3,
         "competitionId": None,
         "title": title,
-        "layout": "grid",
-        "grid": {"cols": cols, "rows": rows, "cellWidth": 260, "cellHeight": 72},
+        # auto 布局：按 round 分列、按 order 纵向排布并整体居中
+        "layout": "auto",
+        "grid": {"cols": cols, "rows": rows, "cellWidth": 300, "cellHeight": 74},
         "roundLabels": roundLabels,
         "theme": {"accent": "", "cardStyle": "classic", "showSeeds": False, "showTimes": True, "showLegend": True},
         "cards": cards,
