@@ -28,3 +28,8 @@ data/render/          # 首页/赛程的前端渲染缓存（如启用）
 # 本地校验工具的锁文件与依赖（www 站点不部署）
 package-lock.json
 node_modules/
+
+# ===== 一次性开发脚本（仅本地，未入库）=====
+# 生成器与校验器（build_derived / sync_content / validate / generate_meta /
+# record_result / export_entries / test_*）是仓库的一部分；下面这些 _ 前缀的不是。
+tools/_*
