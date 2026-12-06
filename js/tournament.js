@@ -710,10 +710,19 @@ function ttCopy() {
 
 function ttApplyCopy() {
     const c = ttCopy();
+    const t = TT.state.tournament || {};
     const set = (sel, text) => {
         const el = document.querySelector(sel);
         if (el && text) el.textContent = text;
     };
+    // 首届信息（年份、届次）跟随所选赛季，避免回看 2026 时标题还写 2027
+    const edition = t.edition || ttCurrentSeason();
+    set('[data-copy="hero-kicker"]', 'WFLS Table Tennis · ' + edition);
+    const h1 = document.querySelector('.hero-title');
+    if (h1 && t.edition) {
+        h1.innerHTML = '武汉外国语学校<br><span class="hero-title-accent">' +
+            escapeHtml(String(t.edition)) + ' 年校乒乓球锦标赛</span>';
+    }
     set('[data-copy="results-desc"]', c.resultsDesc);
     set('[data-copy="stage-title"]', c.stageTitle);
     set('[data-copy="stage-desc"]', c.stageDesc);
