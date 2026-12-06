@@ -19,7 +19,7 @@ import sys
 from collections import OrderedDict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "data")
+DATA = os.path.join(ROOT, "data", os.environ.get("TT_SEASON", "2027"))
 
 
 # ---------------------------------------------------------------- 读取
@@ -301,7 +301,10 @@ def build_draw(event, tournament, entrants, schedule, results, standings):
 def main():
     parser = argparse.ArgumentParser(description="生成 standings.json 与 draws.json")
     parser.add_argument("--check", action="store_true", help="只校验派生文件是否与源数据一致")
+    parser.add_argument("--season", default=os.environ.get("TT_SEASON", "2027"), help="赛季目录，如 2026 / 2027")
     args = parser.parse_args()
+    global DATA
+    DATA = os.path.join(ROOT, "data", args.season)
 
     tournament = read_json("tournament.json")
     entrants = read_json("entrants.json")
@@ -309,8 +312,13 @@ def main():
     results = read_json("results.json")
 
     standings = build_standings(tournament, entrants, schedule, results)
-    draws = [build_draw("singles", tournament, entrants, schedule, results, standings),
-             build_draw("team", tournament, entrants, schedule, results, standings)]
+    has_ko = any(m.get("stage") == "ko" for m in (schedule.get("matches") or []))
+    if has_ko:
+        draws = [build_draw("singles", tournament, entrants, schedule, results, standings),
+                 build_draw("team", tournament, entrants, schedule, results, standings)]
+    else:
+        # 筹备中的赛季：还没有淘汰赛对阵，输出空数组（前端会显示「对阵表尚未生成」）
+        draws = []
 
     payloads = {
         "standings.json": json.dumps(standings, ensure_ascii=False, indent=2) + "\n",

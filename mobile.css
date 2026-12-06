@@ -1,0 +1,415 @@
+/* ========================================
+   mobile.css - 手机端主力体验
+   设计目标（390×844 基准）：
+     1. 首屏就能看到「今天的比赛」，不用滚动整屏
+     2. 底部标签栏常驻，拇指可达，替代汉堡菜单里翻找
+     3. 触控目标 ≥44px，表格改成卡片，无横向滚动
+     4. 归档/进行中对同一套布局，靠文案区分
+
+   只作用于 ≤768px；桌面端（≥769px）保持原样。
+   ======================================== */
+
+/* ---------- 底部标签栏 ---------- */
+
+.mtab-bar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    /* 给底部栏腾出安全区，避免内容被挡 */
+    body { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+
+    .mtab-bar {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1100;
+        height: calc(58px + env(safe-area-inset-bottom));
+        padding-bottom: env(safe-area-inset-bottom);
+        background: var(--bg-white);
+        border-top: 1px solid var(--border-color);
+        box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.06);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+    }
+    .dark-mode .mtab-bar { background: var(--bg-lighter); }
+
+    .mtab-item {
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-width: 0;
+        min-height: 44px;
+        color: var(--text-muted);
+        font-size: 0.66rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: color var(--transition-fast);
+    }
+    .mtab-item i { font-size: 1.05rem; line-height: 1; }
+    .mtab-item.active { color: var(--primary-blue); }
+    .mtab-item.active i { transform: translateY(-1px); }
+
+    /* 搜索按钮已进底部栏，隐藏顶栏里的重复入口 */
+    .nav-actions .search-toggle { display: none; }
+}
+
+/* ---------- 首屏：hero 压成「赛况卡」 ---------- */
+
+@media (max-width: 768px) {
+    /* 状态条（data-tt="hero"）原本绝对定位在 hero 底部，在手机上会压住标题，
+       这里让它变成标题下方的一块常规卡片，并调整 DOM 顺序带来的视觉层级。 */
+    .hero {
+        min-height: 0;
+        padding: 78px 16px 20px;
+        /* 原来靠绝对定位把状态条压在底部；手机上改为纵向单列，
+           否则 .hero-content 与 .tt-hero-bar 会并排 */
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+    }
+    .hero-decor,
+    .hero-scroll-indicator { display: none; }
+    .hero-content { width: 100%; position: relative; z-index: 2; }
+    .hero-kicker { font-size: 0.54rem; letter-spacing: 1.2px; margin-bottom: 10px; gap: 8px; }
+    .hero-kicker-line { width: 10px; }
+    .hero-title {
+        font-size: clamp(1.24rem, 5.8vw, 1.5rem);
+        line-height: 1.34;
+        letter-spacing: 0.01em;
+        margin-bottom: 8px;
+    }
+    .hero-title-accent { font-size: 0.88em; }
+    .hero-slogan {
+        font-size: 0.78rem;
+        letter-spacing: 0.01em;
+        line-height: 1.6;
+        margin-bottom: 14px;
+        opacity: 0.88;
+    }
+    .hero-cta { flex-direction: row; gap: 10px; width: 100%; }
+    .hero-cta .btn {
+        flex: 1 1 0;
+        width: auto;
+        max-width: none;
+        min-height: 46px;
+        justify-content: center;
+        padding: 0 12px;
+        font-size: 0.84rem;
+        white-space: nowrap;
+    }
+    .hero-last-updated { position: static; margin-top: 12px; }
+
+    /* 状态条：绝对定位 → 常规流式卡片，放在按钮下方 */
+    .tt-hero-bar {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        margin: 18px 0 0;
+        padding: 12px 14px;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: rgba(255, 255, 255, 0.1);
+        font-size: 0.76rem;
+        z-index: 2;
+    }
+    .tt-hero-phase {
+        padding: 3px 10px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.9);
+        color: var(--primary-dark);
+        border: none;
+        font-weight: 700;
+    }
+    .tt-hero-detail { color: #fff; font-weight: 600; }
+    .tt-hero-meta { color: rgba(255, 255, 255, 0.72); font-size: 0.72rem; width: 100%; }
+}
+
+/* ---------- 版块：更紧凑，首屏能露出内容 ---------- */
+
+@media (max-width: 768px) {
+    .section { padding: 30px 0; }
+    .section-header { margin-bottom: 18px; text-align: left; }
+    .section-tag { font-size: 0.64rem; padding: 3px 10px; margin-bottom: 8px; letter-spacing: 1px; }
+    .section-title { font-size: 1.16rem; margin-bottom: 6px; }
+    .section-desc { font-size: 0.78rem; text-align: left; margin: 0; line-height: 1.6; }
+    .container { padding: 0 14px; }
+    .tt-panel { padding: 12px 12px 10px; border-radius: var(--radius-md); }
+    .tt-panel-more { min-height: 44px; display: flex; align-items: center; font-size: 0.82rem; }
+}
+
+/* ---------- 比赛条目：加大行高，比分右侧对齐 ---------- */
+
+@media (max-width: 768px) {
+    .tt-day-title { font-size: 0.86rem; margin-bottom: 6px; }
+    .tt-day-title span { font-size: 0.7rem; }
+    .tt-result-row, .tt-fixture-row { padding: 12px 8px; }
+    .tt-result-main, .tt-fixture-main {
+        font-size: 0.9rem;
+        gap: 8px;
+        flex-wrap: nowrap;
+    }
+    .tt-result-main .tt-vs { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tt-score { margin-left: auto; font-size: 1rem; }
+    .tt-result-sub, .tt-fixture-sub { font-size: 0.72rem; gap: 10px; margin-top: 5px; }
+    .tt-type-pill { font-size: 0.66rem; padding: 2px 7px; }
+    .tt-badge { font-size: 0.64rem; }
+    .tt-expand { min-height: 44px; font-size: 0.82rem; }
+    .tt-news-link { padding: 14px 6px; gap: 8px; }
+    .tt-news-title { font-size: 0.9rem; }
+    .tt-news-excerpt { font-size: 0.76rem; }
+    .tt-news-date { font-size: 0.7rem; }
+}
+
+/* ---------- 表格 → 卡片（报名表 / 结果 / 赛程） ---------- */
+
+@media (max-width: 768px) {
+    .tt-table-wrap { overflow: visible; }
+    .tt-table.tt-table { min-width: 0; }
+}
+
+/* ---------- 晋级图在手机上用全屏更合适 ---------- */
+
+@media (max-width: 768px) {
+    .tt-draw-box { height: clamp(300px, 52vh, 420px); }
+    .tt-draw-box .draws-viewer-title-bar { padding: 10px 12px; }
+    .tt-draw-box .draws-viewer-title { font-size: 0.92rem; }
+}
+
+/* ---------- 表单：控件 ≥44px ---------- */
+
+@media (max-width: 768px) {
+    .tt-form-card { padding: 16px 14px; border-radius: var(--radius-md); }
+    .tt-form-row { margin-bottom: 14px; }
+    .tt-form-row input,
+    .tt-form-row select {
+        min-height: 46px;
+        font-size: 1rem;
+        padding: 10px 12px;
+    }
+    .tt-form-row label { font-size: 0.78rem; }
+    .tt-form-actions .btn { min-height: 46px; font-size: 0.92rem; }
+    .tt-tab { min-height: 44px; font-size: 0.86rem; }
+    .tt-note-box { font-size: 0.8rem; line-height: 1.75; }
+}
+
+/* ---------- 页内锚点导航：横向滚动的胶囊 ---------- */
+
+@media (max-width: 768px) {
+    .tt-anchor-nav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        gap: 6px;
+        margin: 0 -14px 18px;
+        padding: 8px 14px;
+        border: none;
+        border-radius: 0;
+        background: var(--bg-white);
+        border-bottom: 1px solid var(--border-color);
+        scrollbar-width: none;
+    }
+    .tt-anchor-nav::-webkit-scrollbar { display: none; }
+    .tt-anchor-nav a {
+        flex: 0 0 auto;
+        padding: 9px 14px;
+        min-height: 38px;
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        background: var(--bg-lighter);
+        font-size: 0.8rem;
+    }
+}
+
+/* ---------- 组委会 / 队伍卡片 ---------- */
+
+@media (max-width: 768px) {
+    .tt-team-grid, .tt-committee-grid, .tt-standings-grid { grid-template-columns: 1fr; gap: 10px; }
+    .tt-team-card, .tt-committee-card { padding: 14px; }
+    .tt-team-card li { min-height: 38px; }
+}
+
+/* ---------- 搜索面板铺满手机屏 ---------- */
+
+@media (max-width: 768px) {
+    .search-modal { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+    .search-input { min-height: 44px; }
+}
+
+/* ---------- 顶栏控件：触控目标 ≥44px ---------- */
+
+@media (max-width: 768px) {
+    .navbar { height: 58px; }
+    .nav-container { height: 58px; }
+    .nav-actions { gap: 6px; }
+
+    .theme-toggle,
+    .lang-toggle,
+    .search-toggle {
+        width: 44px;
+        height: 44px;
+        border-radius: 22px;
+        font-size: 1rem;
+    }
+    .hamburger {
+        width: 44px;
+        height: 44px;
+        justify-content: center;
+        align-items: center;
+        padding: 0;
+    }
+    .hamburger .bar { width: 20px; }
+
+    /* 顶栏的「登录 / 注册」在手机上改为图标质感按钮 */
+    .nav-account {
+        min-height: 40px;
+        padding: 0 14px;
+        font-size: 0.8rem;
+    }
+    .nav-logo { min-height: 44px; display: flex; align-items: center; }
+
+    /* 搜索面板的清除 / 关闭按钮 */
+    .search-clear,
+    .search-close-btn {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .search-input-wrapper { min-height: 48px; }
+}
+/* ---------- 剩余小目标：统一到 44px ---------- */
+
+@media (max-width: 768px) {
+    /* 搜索面板的清除 / 关闭 */
+    .search-clear,
+    .search-close-btn {
+        width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+    }
+    /* 分段切换（小组赛 / 淘汰赛） */
+    .tt-stage-tab {
+        min-height: 44px;
+        padding: 8px 12px;
+    }
+    .tt-stage-tabs { padding: 4px; }
+    /* 页脚社交按钮 */
+    .footer-social-btn {
+        width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+    }
+    /* 主题切换：按钮在 .nav-actions（flex）里会被当作可收缩项压窄，
+       必须显式禁止收缩，否则 width 生效了也会被挤到 ~30px。 */
+    .nav-actions > * { flex: 0 0 auto; }
+    .theme-toggle { width: 44px; height: 44px; }
+    .theme-ico-stack { width: 100%; height: 100%; }
+}
+/* ---------- 模态框与晋级图工具条 ---------- */
+
+@media (max-width: 768px) {
+    .modal-close {
+        width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+        font-size: 1.2rem;
+        display: inline-flex; align-items: center; justify-content: center;
+    }
+    /* 晋级图工具条：缩放 / 全屏 / 搜索 */
+    .dv-tool-btn {
+        width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+        font-size: 1rem;
+    }
+    .dv-search-box { min-height: 44px; }
+    .dv-search-box input { min-height: 44px; font-size: 0.9rem; }
+    .dv-tool-sep { display: none; }
+    .draws-viewer-tools { flex-wrap: wrap; }
+    /* 晋级图卡片内文字放大一档，小屏可读 */
+    .dv-player-name { font-size: 0.88rem; }
+    .dv-round-label { font-size: 0.7rem; }
+}
+/* ---------- 正文内链与筛选按钮：给足点击高度 ---------- */
+
+@media (max-width: 768px) {
+    /* 正文里的行内链接：用 padding 撑出命中区，不改变排版观感 */
+    .tt-note-box a,
+    .tt-panel-more,
+    .tt-rules a,
+    .tt-table-note a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        padding: 4px 2px;
+    }
+    /* 资讯标签筛选 */
+    .tag-filter-btn {
+        min-height: 44px;
+        padding: 10px 16px;
+        font-size: 0.82rem;
+    }
+    .tag-filter-bar { gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .tag-filter-bar::-webkit-scrollbar { display: none; }
+    /* 分页按钮 */
+    .pagination-btn { min-height: 44px; min-width: 44px; }
+}
+/* ---------- 报名表：手机上收成两列信息卡 ---------- */
+
+@media (max-width: 768px) {
+    .tt-entrants-table.tt-table {
+        min-width: 0;
+        font-size: 0.86rem;
+        table-layout: auto;
+    }
+    .tt-entrants-table.tt-table thead { display: none; }
+    .tt-entrants-table.tt-table,
+    .tt-entrants-table.tt-table tbody,
+    .tt-entrants-table.tt-table tr,
+    .tt-entrants-table.tt-table td { display: block; width: 100%; }
+
+    .tt-entrants-table.tt-table tr {
+        display: grid;
+        grid-template-columns: 28px 1fr auto;
+        grid-template-areas:
+            "rank name grade"
+            ". pill pill";
+        align-items: center;
+        gap: 2px 8px;
+        padding: 11px 4px;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .tt-entrants-table.tt-table tr:last-child { border-bottom: none; }
+
+    .tt-entrants-table.tt-table td {
+        border: none;
+        padding: 0;
+        white-space: normal;
+        text-align: left;
+    }
+    .tt-entrants-table.tt-table td::before { content: none; }
+
+    .tt-entrants-table.tt-table td:nth-child(1) { grid-area: rank; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .tt-entrants-table.tt-table td:nth-child(2) { grid-area: name; font-weight: 600; }
+    .tt-entrants-table.tt-table td:nth-child(3) {
+        grid-area: grade;
+        justify-self: end;
+        font-size: 0.76rem;
+        color: var(--text-muted);
+    }
+    /* 项目药丸放在第二行，与姓名左对齐 */
+    .tt-entrants-table.tt-table td[data-label="项目"] { grid-area: pill; margin-top: 3px; }
+    .tt-entrants-table.tt-table td[data-label="班级"],
+    .tt-entrants-table.tt-table td[data-label="队伍"] {
+        grid-area: grade;
+        justify-self: end;
+        font-size: 0.74rem;
+        color: var(--text-muted);
+    }
+}

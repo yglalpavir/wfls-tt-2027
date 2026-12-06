@@ -91,3 +91,17 @@ python tools/record_result.py <场次号> <胜者> 3-0 --walkover    # 弃权
 - 把 `service_role` key、`.env`、Supabase 密码写进任何入库文件
 - 让 `admin.html` 出现在导航、页脚或 sitemap
 - 用 `innerHTML` 拼接未转义的姓名（一律走 `escapeHtml()`）
+
+## 赛季（届次）与手机端
+
+- 数据按赛季分目录：`data/2027/`（当前）、`data/2026/`（归档）。**工具必须带 `--season`**：
+  `python tools/build_derived.py --season 2026`、`python tools/validate.py --season 2026`。
+  默认赛季是 2027，常规命令不带参数即可。
+- 前端按 `?season=` 或 localStorage 选择赛季（`ttCurrentSeason()`），`loadDataFile()` 自动拼赛季路径；
+  `data/news/` 是全站共用，**不**按赛季切分。
+- `tournament.json` 的 `archive: true` 会切换首页文案（战报 / 晋级树 / 赛程回顾）并放宽部分校验；
+  进行中的赛季（`archive: false`）仍走严格规则。
+- 手机端为主力：`mobile.css` 在 ≤768px 生效——底部标签栏（`.mtab-bar`）、压缩后的 hero、
+  表格卡片化、控件 ≥44px。桌面端不受影响。
+- **`style.css` 是首轮从主站裁剪而来，曾漏掉 `.modal-overlay` 等规则**（导致二维码模态框常驻显示）。
+  改完页面先跑 `node tools/_mcheck.cjs`（手机端）与 `node tools/_audit.js`（桌面端），两者都通过再提交。

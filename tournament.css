@@ -762,3 +762,53 @@
 .tt-entrants-table .tt-player-link[href] { color: var(--primary-blue); }
 .tt-entrants-table .tt-player-link[href]:hover { border-bottom-color: var(--primary-blue); }
 .tt-table-note a { color: var(--primary-blue); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- 届次切换条 ---------- */
+
+.season-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 10px 24px 0;
+    font-size: 0.78rem;
+}
+.season-bar-label { color: var(--text-muted); font-weight: 600; }
+.season-bar-tabs { display: flex; gap: 8px; }
+.season-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--bg-white);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all var(--transition-fast);
+}
+.season-tab em {
+    font-style: normal;
+    font-size: 0.66rem;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--bg-lighter);
+    color: var(--text-muted);
+}
+.season-tab:hover { border-color: var(--primary-blue); color: var(--primary-blue); }
+.season-tab.active {
+    background: var(--primary-blue);
+    border-color: var(--primary-blue);
+    color: #fff;
+}
+.season-tab.active em { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+@media (max-width: 768px) {
+    .season-bar { padding: 8px 14px 0; font-size: 0.72rem; }
+    .season-tab { min-height: 44px; padding: 8px 14px; font-size: 0.78rem; }
+}

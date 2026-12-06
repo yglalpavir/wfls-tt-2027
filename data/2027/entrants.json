@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "exportedAt": null,
+  "note": "2027 届报名名单。线上报名在 Supabase，报名截止后用 tools/export_entries.py 导出到本文件，再由生成器推导对阵。",
+  "entries": []
+}

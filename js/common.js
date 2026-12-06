@@ -133,6 +133,31 @@ function dayDiff(a, b) {
     return Math.round((db - da) / 86400000);
 }
 
+/* ---------- 赛季（届次） ----------
+   每个赛季的数据在 data/<season>/ 下，结构与之前一致。
+   默认展示当前赛季（2027），可通过 ?season=2026 回看往届。 */
+
+const TT_DEFAULT_SEASON = '2027';
+const TT_KNOWN_SEASONS = ['2027', '2026'];
+
+function ttCurrentSeason() {
+    try {
+        const q = new URLSearchParams(window.location.search).get('season');
+        if (q && TT_KNOWN_SEASONS.indexOf(q) >= 0) return q;
+        const saved = safeStorage.get('wfls-tt-season');
+        if (saved && TT_KNOWN_SEASONS.indexOf(saved) >= 0) return saved;
+    } catch (e) { /* 忽略 */ }
+    return TT_DEFAULT_SEASON;
+}
+
+function ttSetSeason(season, reload) {
+    safeStorage.set('wfls-tt-season', season);
+    if (reload === false) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('season', season);
+    window.location.href = url.toString();
+}
+
 /* ---------- 数据加载 ---------- */
 
 /**
@@ -141,8 +166,15 @@ function dayDiff(a, b) {
  * @returns {Promise<any|null>} 失败返回 null（调用方按「整块隐藏」处理，不向访客报技术错误）
  */
 const _dataCache = {};
+/** data/ 下的赛季化路径：赛事数据放进赛季目录，资讯仍为全站共用。 */
+function ttSeasonDataPath(name) {
+    // news/* 与全站共用，不按赛季切分
+    if (name.indexOf('news/') === 0) return 'data/' + name;
+    return 'data/' + ttCurrentSeason() + '/' + name;
+}
+
 async function loadDataFile(name, opts) {
-    const url = 'data/' + name;
+    const url = ttSeasonDataPath(name);
     const noStore = !!(opts && opts.noStore);
     if (!noStore && Object.prototype.hasOwnProperty.call(_dataCache, url)) return _dataCache[url];
     try {
@@ -278,6 +310,11 @@ function highlightNavByPath() {
     document.querySelectorAll('.nav-link').forEach(link => {
         const href = link.getAttribute('href');
         link.classList.toggle('active', !!href && href === cp);
+    });
+    // 手机端底部标签栏
+    document.querySelectorAll('.mtab-item').forEach(item => {
+        const match = (item.getAttribute('data-match') || '').split(',');
+        item.classList.toggle('active', match.indexOf(cp) >= 0);
     });
 }
 
@@ -427,6 +464,22 @@ function setNavAccount(session) {
     });
 }
 
+/* ---------- 赛季切换 UI ---------- */
+
+function initSeasonBar() {
+    const bar = document.getElementById('seasonBar');
+    if (!bar) return;
+    const cur = ttCurrentSeason();
+    bar.querySelectorAll('[data-season]').forEach(btn => {
+        const s = btn.getAttribute('data-season');
+        btn.classList.toggle('active', s === cur);
+        btn.addEventListener('click', () => {
+            if (s === cur) return;
+            ttSetSeason(s);
+        });
+    });
+}
+
 /* ---------- 统一启动 ---------- */
 
 function initCommon() {
@@ -435,6 +488,7 @@ function initCommon() {
     initSearch();
     initQrModal();
     initReveal();
+    initSeasonBar();
     highlightNavByPath();
     setNavAccount(window.TT_AUTH && window.TT_AUTH.getSession ? window.TT_AUTH.getSession() : null);
 }

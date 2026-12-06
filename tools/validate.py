@@ -27,7 +27,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "data")
+DATA = os.path.join(ROOT, "data", os.environ.get("TT_SEASON", "2027"))
 
 FAILS = []
 WARNS = []
@@ -56,6 +56,11 @@ def load(name, required=True):
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _today():
+    import datetime
+    return datetime.date.today().isoformat()
 TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 
 
@@ -88,7 +93,13 @@ def check_tournament(t):
 def check_entrants(ent, tournament):
     rows = (ent or {}).get("entries") or []
     if not rows:
-        fail("entrants.json 没有任何报名记录")
+        # 筹备中的赛季允许暂时没有报名；已开赛还空着才是问题
+        started = bool(tournament and tournament.get("startDate")
+                       and tournament["startDate"] <= _today())
+        if started:
+            fail("赛事已开始，但 entrants.json 没有任何报名记录")
+        else:
+            warn("entrants.json 还没有报名记录（筹备中）")
         return [], {}
     seen = {}
     ids = set()
@@ -145,7 +156,11 @@ def check_schedule(sc, tournament):
     # 归档赛事（已经打完、从主站迁移而来）没有逐场时间与球台，不强制要求
     archive = bool(tournament.get("archive"))
     if not days:
-        fail("schedule.json 没有比赛日")
+        if tournament.get("startDate") and tournament["startDate"] <= _today():
+            fail("赛事已开始，但 schedule.json 没有比赛日")
+        else:
+            warn("schedule.json 还没有比赛日（筹备中）")
+            return [], {}
     day_nums = [d.get("day") for d in days]
     if day_nums != list(range(1, len(days) + 1)):
         fail("比赛日编号必须从 1 连续递增，当前为 %r" % day_nums)
@@ -193,7 +208,10 @@ def check_schedule(sc, tournament):
                 if src not in ids and src not in {x.get("id") for x in matches}:
                     fail("场次 %s 的来源场次 %s 不存在" % (mid, src))
     if not matches:
-        fail("schedule.json 没有任何场次")
+        if tournament.get("startDate") and tournament["startDate"] <= _today():
+            fail("赛事已开始，但 schedule.json 没有任何场次")
+        else:
+            warn("schedule.json 还没有任何场次（筹备中）")
     return matches, by_id
 
 
@@ -279,7 +297,7 @@ def check_results(res, by_id, names_by_event, archive=False):
 
 def check_draws(draws, schedule_by_id):
     if not draws:
-        fail("draws.json 为空")
+        warn("draws.json 为空（尚未生成淘汰赛对阵）")
         return
     for d in draws:
         did = d.get("id")
@@ -321,9 +339,9 @@ def check_committee(com):
     c = com.get("committee") or []
     u = com.get("umpires") or []
     if not c:
-        fail("committee.json 没有组委会成员")
+        warn("committee.json 还没有组委会成员（待公布）")
     if not u:
-        fail("committee.json 没有裁判组成员")
+        warn("committee.json 还没有裁判组成员（待公布）")
     for item in c + u:
         if not item.get("name"):
             fail("committee.json 存在缺少姓名的条目")
@@ -379,11 +397,17 @@ def check_html_pages():
 
 
 def main():
+    global DATA
+    season = None
+    for i, a in enumerate(sys.argv):
+        if a == '--season' and i + 1 < len(sys.argv):
+            season = sys.argv[i + 1]
+    DATA = os.path.join(ROOT, 'data', season or os.environ.get('TT_SEASON', '2027'))
     tournament = load("tournament.json") or {}
     entrants = load("entrants.json") or {}
     schedule = load("schedule.json") or {}
     results = load("results.json") or {}
-    draws = load("draws.json")
+    draws = load("draws.json", required=False)
     committee = load("committee.json")
 
     check_tournament(tournament)

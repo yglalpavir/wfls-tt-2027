@@ -557,24 +557,30 @@ function ttRenderEntrants(host, opts) {
     const linked = list.filter(e => e.clubUid).length;
     const exportNote = (data && data.exportedAt)
         ? '名单快照：' + formatDate(data.exportedAt) : '';
+    // 只有真的有班级/队伍数据时才渲染那两列（归档数据里它们为空）
+    const hasClass = list.some(e => e.className && e.className !== '—');
+    const hasTeam = list.some(e => e.teamName);
+
     host.innerHTML =
         '<div class="tt-table-wrap"><table class="tt-table tt-entrants-table">' +
         '<thead><tr><th scope="col">#</th><th scope="col">姓名</th><th scope="col">年级</th>' +
-        '<th scope="col">班级</th><th scope="col">项目</th><th scope="col">队伍</th></tr></thead><tbody>' +
+        (hasClass ? '<th scope="col">班级</th>' : '') +
+        '<th scope="col">项目</th>' +
+        (hasTeam ? '<th scope="col">队伍</th>' : '') +
+        '</tr></thead><tbody>' +
         list.map((e, i) => '<tr>' +
-            '<td class="tt-rank">' + (e.seed || i + 1) + '</td>' +
-            '<td class="tt-name">' + playerNameHtml(e.realName, e.clubUid, 'tt-player-link') + '</td>' +
-            '<td>' + escapeHtml(e.grade || '') + '</td>' +
-            '<td>' + escapeHtml(e.className || '') + '</td>' +
-            '<td><span class="tt-type-pill">' + escapeHtml(ttEventLabel(e.event)) + '</span></td>' +
-            '<td>' + escapeHtml(e.teamName || '—') + '</td>' +
+            '<td class="tt-rank" data-label="#">' + (e.seed || i + 1) + '</td>' +
+            '<td class="tt-name" data-label="姓名">' + playerNameHtml(e.realName, e.clubUid, 'tt-player-link') + '</td>' +
+            '<td data-label="年级">' + escapeHtml(e.grade || '—') + '</td>' +
+            (hasClass ? '<td data-label="班级">' + escapeHtml(e.className || '—') + '</td>' : '') +
+            '<td data-label="项目"><span class="tt-type-pill">' + escapeHtml(ttEventLabel(e.event)) + '</span></td>' +
+            (hasTeam ? '<td data-label="队伍">' + escapeHtml(e.teamName || '—') + '</td>' : '') +
             '</tr>').join('') +
         '</tbody></table></div>' +
         '<p class="tt-table-note">' +
-        (exportNote ? escapeHtml(exportNote) + ' · ' : '') +
-        (linked
-            ? '点姓名可查看 TA 在<a href="' + safeUrl(clubRankingUrl()) + '" target="_blank" rel="noopener">社团积分榜</a>上的档案与战绩'
-            : '') +
+        (exportNote ? escapeHtml(exportNote) : '') +
+        (linked ? (exportNote ? ' · ' : '') +
+            '点姓名可查看 TA 在<a href="' + safeUrl(clubRankingUrl()) + '" target="_blank" rel="noopener">社团积分榜</a>上的档案与战绩' : '') +
         '</p>';
 }
 
@@ -602,24 +608,27 @@ function ttRenderTeams(host) {
 
 function ttRenderCommittee(host) {
     const data = TT.state.committee;
-    if (!data) {
-        host.innerHTML = '<div class="tt-empty"><p>组委会名单尚未公布。</p></div>';
+    const people = (data && data.committee) || [];
+    const umps = (data && data.umpires) || [];
+    if (!people.length && !umps.length) {
+        host.innerHTML = '<div class="tt-empty"><i class="fa-regular fa-address-book"></i>' +
+            '<p>组委会与裁判组名单将在开赛前公布。</p></div>';
         return;
     }
-    const cards = (data.committee || []).map(m => '<div class="tt-committee-card">' +
+    const cards = people.map(m => '<div class="tt-committee-card">' +
         '<div class="tt-committee-avatar">' + escapeHtml(String(m.name || '').slice(0, 1)) + '</div>' +
-        '<div><h4>' + escapeHtml(m.name || '') + '</h4>' +
+        '<div><h4>' + playerNameHtml(m.name, m.clubUid, 'tt-player-link') + '</h4>' +
         '<p class="tt-committee-role">' + escapeHtml(m.role || '') + '</p>' +
         '<p class="tt-committee-job">' + escapeHtml(m.job || '') + '</p>' +
         (m.grade ? '<p class="tt-committee-grade">' + escapeHtml(m.grade) + '</p>' : '') +
         '</div></div>');
 
-    const umps = (data.umpires || []).map(u => '<li class="tt-umpire-item">' +
-        '<span class="tt-umpire-name">' + escapeHtml(u.name || '') + '</span>' +
+    const umpsHtml = umps.map(u => '<li class="tt-umpire-item">' +
+        '<span class="tt-umpire-name">' + playerNameHtml(u.name, u.clubUid, 'tt-player-link') + '</span>' +
         '<span class="tt-umpire-meta">' + escapeHtml(u.grade || '') + '</span></li>').join('');
 
-    host.innerHTML = '<div class="tt-committee-grid">' + cards.join('') + '</div>' +
-        (umps ? '<h3 class="tt-sub-title">裁判组</h3><ul class="tt-umpire-grid">' + umps + '</ul>' : '') +
+    host.innerHTML = (cards.length ? '<div class="tt-committee-grid">' + cards.join('') + '</div>' : '') +
+        (umpsHtml ? '<h3 class="tt-sub-title">裁判组</h3><ul class="tt-umpire-grid">' + umpsHtml + '</ul>' : '') +
         (data.note ? '<p class="tt-table-note">' + escapeHtml(data.note) + '</p>' : '');
 }
 

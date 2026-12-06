@@ -120,7 +120,28 @@
         '</div>'
     ].join('\n');
 
-    var PARTIALS = { nav: NAV_HTML, footer: FOOTER_HTML, 'qr-modal': QR_MODAL_HTML };
+    var MTAB_HTML = [
+        '<nav class="mtab-bar" id="mtabBar" aria-label="主导航">',
+        '    <a class="mtab-item" href="index.html" data-match="index.html"><i class="fa-solid fa-house"></i><span>首页</span></a>',
+        '    <a class="mtab-item" href="singles.html" data-match="singles.html"><i class="fa-solid fa-user"></i><span>个人赛</span></a>',
+        '    <a class="mtab-item" href="team.html" data-match="team.html"><i class="fa-solid fa-users"></i><span>团体赛</span></a>',
+        '    <a class="mtab-item" href="schedule.html" data-match="schedule.html,results.html"><i class="fa-solid fa-calendar-days"></i><span>赛程</span></a>',
+        '    <a class="mtab-item" href="enroll.html" data-match="enroll.html,entrants.html"><i class="fa-solid fa-pen-to-square"></i><span>报名</span></a>',
+        '</nav>'
+    ].join('\n');
+
+    // 赛季切换（放在页脚上方，桌面与手机都可见）
+    var SEASON_HTML = [
+        '<div class="season-bar" id="seasonBar">',
+        '    <span class="season-bar-label">届次</span>',
+        '    <div class="season-bar-tabs" role="tablist">',
+        '        <button type="button" class="season-tab" data-season="2027" role="tab">2027 届<em>进行中</em></button>',
+        '        <button type="button" class="season-tab" data-season="2026" role="tab">2026 届<em>归档</em></button>',
+        '    </div>',
+        '</div>'
+    ].join('\n');
+
+    var PARTIALS = { nav: NAV_HTML, footer: FOOTER_HTML, 'qr-modal': QR_MODAL_HTML, mtab: MTAB_HTML, season: SEASON_HTML };
 
     var script = document.currentScript;
     if (!script) return;

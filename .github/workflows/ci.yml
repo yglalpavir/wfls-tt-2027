@@ -24,14 +24,34 @@ jobs:
           done
           exit $fail
 
-      - name: 派生数据漂移检查 (standings / draws)
-        run: python tools/build_derived.py --check
+      # 每个赛季都要过同样的门禁：数据漂移、结构完整性
+      - name: 派生数据漂移检查 + 数据完整性（全部赛季）
+        run: |
+          fail=0
+          for s in 2026 2027; do
+            echo "::group::season $s"
+            python tools/build_derived.py --season "$s" --check || fail=1
+            python tools/validate.py --season "$s" || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
 
       - name: 资讯索引漂移检查
         run: python tools/sync_content.py --check
 
-      - name: 数据完整性校验
-        run: python tools/validate.py
-
       - name: sitemap / feed 新鲜度检查
         run: python tools/generate_meta.py --check
+
+  supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 安装 PGlite
+        run: npm install --no-save @electric-sql/pglite
+      - name: 数据库脚本实测（真实 Postgres）
+        run: |
+          node tools/test_schema.mjs
+          node tools/test_admin_queries.mjs

@@ -1,0 +1,60 @@
+{
+  "id": "wfls-tt-2027",
+  "name": "武汉外国语学校2027年校乒乓球锦标赛",
+  "nameShort": "2027 校锦标赛",
+  "nameEn": "WFLS Table Tennis Championship 2027",
+  "edition": 2027,
+  "school": "武汉外国语学校",
+  "organizer": "武汉外国语学校乒乓球社",
+  "venue": "体育馆三楼乒乓球台",
+  "startDate": "2027-03-08",
+  "endDate": "2027-03-19",
+  "archive": false,
+  "period": "2027 届 · 筹备中",
+  "format": {
+    "groupSize": 4,
+    "advancePerGroup": 2,
+    "matchFormat": "bo5",
+    "teamSize": {
+      "min": 3,
+      "max": 4
+    },
+    "teamMatch": {
+      "singles": 3,
+      "doubles": 1,
+      "note": "团体赛每场：3 场单打 + 1 场双打"
+    },
+    "tiebreak": [
+      "胜场",
+      "净胜局",
+      "净胜分",
+      "抽签"
+    ]
+  },
+  "enroll": {
+    "open": "2027-02-22",
+    "close": "2027-03-05",
+    "note": "报名截止后由组委会统一抽签分组"
+  },
+  "ui": {
+    "results": {
+      "days": 3,
+      "initial": 6
+    },
+    "upcoming": {
+      "days": 3,
+      "initial": 6
+    },
+    "news": {
+      "days": 400,
+      "initial": 6
+    },
+    "pollSeconds": 60
+  },
+  "accountMode": "public",
+  "links": {
+    "clubSite": "https://yglalpavir.github.io/wfls-tt-club",
+    "clubRanking": "https://yglalpavir.github.io/wfls-tt-club/ranking.html",
+    "clubPlayer": "https://yglalpavir.github.io/wfls-tt-club/player.html"
+  }
+}
