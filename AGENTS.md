@@ -50,7 +50,10 @@ python tools/record_result.py <场次号> <胜者> 3-0 --season 2026  # 指定�
 - **账号**：`js/auth.js` 封装 Supabase Auth（用户名映射为 `<username>@players.wfls-tt-2027.invalid`）；未配置 `SUPABASE_URL` / `SUPABASE_ANON_KEY` 时整站降级为只读，报名页提示走 QQ 群代报。写库一律走 `seasonRpc()`，它会自动补上 `p_season`
 - **权限**：所有写操作走 `supabase/schema.sql` 里的 `security definer` 函数，前端只持 anon key，表只开放 `select`。普通报名用 `enroll_singles` / `create_team` / `join_team` / `complete_team_entry` / `leave_team` / `remove_member` / `withdraw_singles`；组委会用 `committee_*` 与 `admin_*`（两者都先判 `is_admin()`）
 - **赛季隔离**：`entries` / `teams` 都有 `season` 列，函数默认取 `norm_season(p_season)` → `active_season()`。任何新加的写函数都必须带赛季参数并调 `season_is_open` / `season_is_locked`，否则会跨届串数据
-- **控制台**：`admin.html` + `js/admin.js`，四个页签（报名名单 / 队伍 / 账号与权限 / 赛季）。导航与页脚里的入口是 `<a data-admin-only hidden>`，只有 `setNavAccount()` 判定 `isAdmin` 才放出来；页面自身仍要过 `am_i_admin` 探测，真正的闸门在数据库
+- **控制台**：`admin.html` + `js/admin.js`，六个分区（概览 / 报名名单 / 队伍 / 账号与权限 / 赛季 / 连接自检）。
+  左栏是固定的「当前届次 + 分区导航」（sticky），右栏只放当前分区内容；≤900px 左栏折叠成顶部横向标签条。
+  导航与页脚里的入口是 `<a data-admin-only hidden>`，只有 `setNavAccount()` 判定 `isAdmin` 才放出来；
+  页面自身仍要过 `am_i_admin` 探测，真正的闸门在数据库
 
 ## 文案规则
 
@@ -111,6 +114,9 @@ python tools/record_result.py <场次号> <胜者> 3-0 --season 2026  # 指定�
 - 前端按 `?season=` 或 localStorage 选择赛季（`ttCurrentSeason()`），`loadDataFile()` 自动拼赛季路径；
   `data/news/` 是全站共用，**不**按赛季切分。届次清单由 `ttSeasons()` 读 `data/seasons.json`，
   取不到就退回内置的 2027 / 2026，页面照常可用。
+- **届次切换有三个入口，共用一套渲染**（`js/common.js` 的 `ttSeasonButtonHtml()` / `ttBindSeasonButtons()` /
+  `initSeasonBar()`）：顶栏下拉（桌面常驻）、抽屉导航（手机）、页脚上方胶囊条；报名页另有一份就地切换
+  （`js/enroll.js` 的 `seasonSwitcherHtml()`）。不要再给某处单独写一份届次按钮。
 - 赛季 id 会拼进 URL 与数据库参数，一律先过 `ttIsSeasonId()`（字母数字 + `_-`，2–16 位）白名单。
 - `tournament.json` 的 `archive: true` 会切换首页文案（战报 / 晋级树 / 赛程回顾）并放宽部分校验；
   `test: true` 表示测试赛季（报名窗口不受「截止日早于开赛日」约束、首页标题用 `heroTitle` 覆盖）。

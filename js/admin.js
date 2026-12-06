@@ -2,12 +2,16 @@
    admin.js - 组委会控制台
 
    权限：数据库里的 profiles.is_admin（页面自己只做展示，真正的闸门在 RPC 里）。
-   四个分区：
-     报名名单  —— 代报、更正、移除 / 恢复、按关键词筛选、导出 CSV
-     队伍      —— 改名、锁定、解散
+   六个分区：
+     概览       —— 本届关键数字、待处理清单、报名开关 / 封存的一键操作
+     报名名单   —— 代报、更正、移除 / 恢复、按条件筛选、导出 CSV
+     队伍       —— 改名、锁定、解散
      账号与权限 —— 授予 / 撤销管理员、报名校验强度
-     赛季      —— 新建 / 修改、切换当前赛季、清空测试赛季
+     赛季       —— 新建 / 修改、切换当前赛季、封存、清空测试赛季
+     连接自检   —— 线上库是否已升到这一版（报名失败的头号原因）
 
+   这一版的重点是「有条理」：左栏固定分区 + 当前届次，右栏只放当前分区该看的东西；
+   手机上左栏折叠成横向标签条，操作按钮一律 ≥44px。
    本页 noindex，且只在管理员登录后从导航里放出来。
    ======================================== */
 
@@ -30,11 +34,14 @@ const TT_ADMIN = (function () {
         offline: '账号服务不可用。',
         sdk_offline: '登录组件没有加载出来（多半是网络把 CDN 拦了）。刷新页面再试。',
         network: '网络不稳定，请稍后再试。',
+        season_unavailable: '这一届还没在报名系统里开通，改不了。先到「连接自检」看看缺什么。',
+        schema_outdated: '线上数据库还没升到这一版，这个操作暂时不能做。到「连接自检」页签看具体缺什么。',
+        not_allowed: '当前账号没有权限做这件事。',
         rpc_failed: '操作没有成功，请稍后再试。',
         empty: '操作没有成功，请稍后再试。'
     };
 
-    let state = {
+    const state = {
         season: '2027',
         entries: [],      // 赛季内全部报名（含已移除）
         teams: [],
@@ -42,11 +49,35 @@ const TT_ADMIN = (function () {
         active: '',
         users: [],
         accountMode: 'public',
-        filters: { entries: '', teams: '', users: '' },
-        showWithdrawn: false,
-        onlyAdmins: false,
-        seasonMeta: null
+        caps: null,
+        filters: {
+            entries: '', teams: '', users: '',
+            entryEvent: 'all',      // all | singles | team
+            entrySource: 'all',     // all | self | committee
+            showWithdrawn: false,
+            teamStatus: 'all',      // all | forming | locked | dissolved
+            onlyAdmins: false
+        },
+        seasonMeta: null,
+        loaded: false
     };
+
+    const ENTRY_EVENT_TABS = [
+        { key: 'all', label: '全部' },
+        { key: 'singles', label: '单打' },
+        { key: 'team', label: '团体' }
+    ];
+    const ENTRY_SOURCE_TABS = [
+        { key: 'all', label: '全部来源' },
+        { key: 'self', label: '本人报名' },
+        { key: 'committee', label: '组委会代报' }
+    ];
+    const TEAM_STATUS_TABS = [
+        { key: 'all', label: '全部' },
+        { key: 'forming', label: '招人中' },
+        { key: 'locked', label: '已锁定' },
+        { key: 'dissolved', label: '已解散' }
+    ];
 
     function msg(code, extra) {
         return MSG[code] || extra || '操作没有成功，请稍后再试。';
@@ -129,32 +160,43 @@ const TT_ADMIN = (function () {
 
     async function reload() {
         const season = state.season;
-        const [entries, teams, usersRes, seasonsRes] = await Promise.all([
+        const [entries, teams, usersRes, seasonsRes, caps] = await Promise.all([
             TT_AUTH.fetchSeasonEntries(season),
             TT_AUTH.fetchTeams({ season }),
             callPlain('admin_list_users', {}),
-            callPlain('admin_list_seasons', {})
+            callPlain('admin_list_seasons', {}),
+            (typeof TT_AUTH.capabilities === 'function') ? TT_AUTH.capabilities() : Promise.resolve(null)
         ]);
         state.entries = entries || [];
         state.teams = teams || [];
+        state.caps = caps || null;
 
+        // 赛季表缺了就是老库：这两次调用都会返回 not_admin / 空，不该刷一条红字吓人
         if (usersRes && usersRes.ok) state.users = usersRes.users || [];
         if (seasonsRes && seasonsRes.ok) {
             state.seasons = seasonsRes.seasons || [];
             state.active = seasonsRes.active || '';
-            const hit = state.seasons.find(s => s.id === season);
-            state.seasonMeta = hit || null;
+            state.seasonMeta = state.seasons.find(s => s.id === season) || null;
+        } else {
+            state.seasons = [];
+            state.active = '';
+            state.seasonMeta = null;
         }
 
-        // 报名校验强度：config 表里的 account_mode 对已登录用户可读，读不到就退回 public
         state.accountMode = await readAccountMode();
+        state.loaded = true;
 
+        renderTopSeason();
         renderSummary();
+        renderTodos();
+        renderQuickSeasons();
         renderEntries();
         renderTeams();
         renderUsers();
         renderSeasons();
         renderAccountMode();
+        renderCheckup();
+        renderTabCounts();
         fillTeamOptions();
     }
 
@@ -167,50 +209,272 @@ const TT_ADMIN = (function () {
         return (c === 'beta') ? 'beta' : 'public';
     }
 
-    /* ---------------- 概览 ---------------- */
+    /* ---------------- 顶栏：当前届次 ---------------- */
 
-    function renderSummary() {
-        const host = document.getElementById('adminSummary');
-        if (!host) return;
-        const seasonLabel = (state.seasonMeta && state.seasonMeta.name) || (state.season + ' 届');
-        const confirmed = state.entries.filter(e => e.status === 'confirmed');
-        const singles = confirmed.filter(e => e.event === 'singles');
-        const teamMembers = confirmed.filter(e => e.event === 'team');
-        const committee = confirmed.filter(e => e.source === 'committee');
-        const withdrawn = state.entries.length - confirmed.length;
-        const admins = state.users.filter(u => u.is_admin).length;
-        const isTest = !!(state.seasonMeta && state.seasonMeta.is_test);
-        const locked = !!(state.seasonMeta && state.seasonMeta.is_archived);
+    function renderTopSeason() {
+        const host = document.getElementById('adminTopSeason');
+        const rail = document.getElementById('adminRailSeason');
+        const meta = state.seasonMeta;
+        const label = (meta && meta.name) || (state.season + ' 届');
+        const isTest = !!(meta && meta.is_test);
+        const locked = !!(meta && meta.is_archived);
+        const isCurrent = state.active === state.season;
 
-        host.innerHTML =
-            '<div class="tt-admin-summary-head">' +
-            '<div><span class="tt-admin-summary-season">' + escapeHtml(seasonLabel) + '</span>' +
-            (isTest ? '<span class="tt-admin-chip is-test">测试赛季</span>' : '') +
-            (locked ? '<span class="tt-admin-chip is-locked">已封存</span>' : '') +
-            (state.active === state.season ? '<span class="tt-admin-chip is-active">当前赛季</span>' : '') +
-            '</div>' +
-            '<button type="button" class="btn btn-secondary btn-sm" id="adminExport">' +
-            '<i class="fa-solid fa-download" aria-hidden="true"></i> 导出名单</button>' +
-            '</div>' +
-            '<div class="tt-admin-metrics">' +
-            metric('单打', singles.length, '人') +
-            metric('团体', state.teams.length, '队', teamMembers.length + ' 人') +
-            metric('组委会代报', committee.length, '条') +
-            metric('已移除', withdrawn, '条') +
-            metric('管理员', admins, '人') +
-            '</div>';
+        const chips = [
+            isCurrent ? '<span class="tt-admin-chip is-active">当前赛季</span>' : '',
+            isTest ? '<span class="tt-admin-chip is-test">测试赛季</span>' : '',
+            locked ? '<span class="tt-admin-chip is-locked">已封存</span>' : '',
+            meta ? (meta.is_open
+                ? '<span class="tt-admin-chip is-open">报名开放</span>'
+                : '<span class="tt-admin-chip">报名关闭</span>') : ''
+        ].filter(Boolean).join('');
 
-        const exportBtn = document.getElementById('adminExport');
-        if (exportBtn) exportBtn.addEventListener('click', () => exportCsv(exportBtn));
+        const seasonSwitch = '<select class="tt-admin-season-select" id="adminSeasonSelect" aria-label="切换控制台届次"></select>';
+
+        if (host) {
+            host.innerHTML = '<span class="tt-admin-topline-name">' + escapeHtml(label) + '</span>' +
+                '<span class="tt-admin-chips">' + chips + '</span>';
+        }
+        if (rail) {
+            rail.innerHTML = '<span class="tt-admin-rail-season-label">正在查看</span>' +
+                '<strong class="tt-admin-rail-season-name">' + escapeHtml(label) + '</strong>' +
+                '<div class="tt-admin-chips">' + chips + '</div>' +
+                seasonSwitch;
+            const sel = rail.querySelector('#adminSeasonSelect');
+            if (sel) {
+                const list = state.seasons.length
+                    ? state.seasons.map(s => ({ id: s.id, label: s.name || (s.id + ' 届') }))
+                    : [{ id: state.season, label: label }];
+                sel.innerHTML = list.map(s =>
+                    '<option value="' + escapeHtml(s.id) + '"' +
+                    (s.id === state.season ? ' selected' : '') + '>' + escapeHtml(s.label) + '</option>').join('');
+                sel.addEventListener('change', () => {
+                    const id = sel.value;
+                    if (!id || id === state.season) return;
+                    // 控制台内部换届不整页刷新：换完就地重取这一届的数据
+                    state.season = id;
+                    state.seasonMeta = state.seasons.find(s => s.id === id) || null;
+                    state.filters.entries = '';
+                    state.filters.teams = '';
+                    const ef = document.getElementById('adminFilter');
+                    if (ef) ef.value = '';
+                    const tf = document.getElementById('adminTeamFilter');
+                    if (tf) tf.value = '';
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('season', id);
+                    safeStorage.set('wfls-tt-season', id);
+                    window.history.replaceState(null, '', url.toString());
+                    setMsg('已切换到 ' + (labelOf(id)) + '。', 'ok');
+                    reload();
+                });
+            }
+        }
     }
 
-    function metric(label, value, unit, sub) {
-        return '<div class="tt-admin-metric">' +
+    function labelOf(id) {
+        const s = state.seasons.find(x => x.id === id);
+        return (s && (s.name || s.id)) || id;
+    }
+
+    /* ---------------- 概览 ---------------- */
+
+    function confirmedEntries() {
+        return state.entries.filter(e => e.status === 'confirmed');
+    }
+
+    function metric(label, value, unit, sub, tone) {
+        return '<div class="tt-admin-metric' + (tone ? ' is-' + tone : '') + '">' +
             '<span class="tt-admin-metric-label">' + escapeHtml(label) + '</span>' +
             '<span class="tt-admin-metric-value">' + escapeHtml(String(value)) +
             '<em>' + escapeHtml(unit || '') + '</em></span>' +
             (sub ? '<span class="tt-admin-metric-sub">' + escapeHtml(sub) + '</span>' : '') +
             '</div>';
+    }
+
+    function renderSummary() {
+        const host = document.getElementById('adminSummary');
+        if (!host) return;
+        const confirmed = confirmedEntries();
+        const singles = confirmed.filter(e => e.event === 'singles');
+        const teamMembers = confirmed.filter(e => e.event === 'team');
+        const committee = confirmed.filter(e => e.source === 'committee');
+        const withdrawn = state.entries.length - confirmed.length;
+        const activeTeams = state.teams.filter(t => t.status !== 'dissolved');
+        const forming = activeTeams.filter(t => t.status === 'forming');
+        const admins = state.users.filter(u => u.is_admin).length;
+
+        host.innerHTML = '<div class="tt-admin-metrics">' +
+            metric('单打', singles.length, '人') +
+            metric('团体', activeTeams.length, '队', teamMembers.length + ' 人') +
+            metric('还在招人', forming.length, '队', forming.length ? '可继续进人' : '都锁定了', forming.length ? 'attention' : '') +
+            metric('组委会代报', committee.length, '条') +
+            metric('已移除', withdrawn, '条', withdrawn ? '可恢复' : '') +
+            metric('管理员', admins, '人') +
+            '</div>';
+    }
+
+    /** 待处理：把「名单里明显不对」的地方自动列出来，点一下直达对应分区 */
+    function renderTodos() {
+        const host = document.getElementById('adminTodos');
+        if (!host) return;
+        const confirmed = confirmedEntries();
+        const items = [];
+
+        const teamMembers = confirmed.filter(e => e.event === 'team');
+        const byTeam = {};
+        teamMembers.forEach(e => { if (e.team_id) (byTeam[e.team_id] = byTeam[e.team_id] || []).push(e); });
+        const activeTeams = state.teams.filter(t => t.status !== 'dissolved');
+        const solo = activeTeams.filter(t => !(byTeam[t.id] || []).length);
+        const under = activeTeams.filter(t => {
+            const n = (byTeam[t.id] || []).length;
+            return n > 0 && n < 3;
+        });
+        const over = activeTeams.filter(t => (byTeam[t.id] || []).length > 4);
+
+        if (under.length) {
+            items.push({
+                tone: 'warn', icon: 'user-plus', tab: 'teams',
+                title: under.length + ' 支队伍不足 3 人',
+                desc: '团体赛每队 3–4 人；把邀请码再发一遍，或先在名单里核对是否有人报错队。'
+            });
+        }
+        if (over.length) {
+            items.push({
+                tone: 'error', icon: 'triangle-exclamation', tab: 'teams',
+                title: over.length + ' 支队伍超过 4 人',
+                desc: '报名函数会拦住第 5 人，但如果是从旧数据带过来的，需要手工核对。'
+            });
+        }
+        if (solo.length) {
+            items.push({
+                tone: 'muted', icon: 'user-slash', tab: 'teams',
+                title: solo.length + ' 支队伍还没有队员',
+                desc: '队长建完队可能没走完入队这一步；没人就直接解散，名单更干净。'
+            });
+        }
+
+        const teamNoTeam = confirmed.filter(e => e.event === 'team' && !e.team_id);
+        if (teamNoTeam.length) {
+            items.push({
+                tone: 'warn', icon: 'link-slash', tab: 'entries',
+                title: teamNoTeam.length + ' 条团体报名没挂队伍',
+                desc: '多半是队伍被解散后留下的记录，在名单里点「更正」把它们重新分配或移除。'
+            });
+        }
+
+        const dupes = {};
+        confirmed.filter(e => e.event === 'singles').forEach(e => {
+            const k = [e.real_name, e.grade, e.class_name].join('|');
+            (dupes[k] = dupes[k] || []).push(e);
+        });
+        const dupList = Object.keys(dupes).filter(k => dupes[k].length > 1);
+        if (dupList.length) {
+            items.push({
+                tone: 'error', icon: 'clone', tab: 'entries',
+                title: dupList.length + ' 组同名同班的单打报名',
+                desc: '对外版规则下一人只能报一条；用名单里的「移除」保留正确的那条。'
+            });
+        }
+
+        const noDate = !state.seasonMeta || (!state.seasonMeta.open_date && !state.seasonMeta.close_date);
+        if (state.seasons.length && noDate) {
+            items.push({
+                tone: 'muted', icon: 'calendar-xmark', tab: 'seasons',
+                title: '这一届还没填报名窗口',
+                desc: '选手页面会显示「报名未开始」；在「赛季」里补上开始与截止日期。'
+            });
+        }
+
+        if (!items.length) {
+            host.innerHTML = '<div class="tt-admin-todo-empty">' +
+                '<i class="fa-solid fa-circle-check" aria-hidden="true"></i>' +
+                '<div><strong>没发现问题</strong><br>名单人数、队伍人数、同名同班都符合当前规则。</div></div>';
+            return;
+        }
+
+        host.innerHTML = '<div class="tt-admin-todo-list">' + items.map(it =>
+            '<button type="button" class="tt-admin-todo is-' + it.tone + '" data-goto="' + it.tab + '">' +
+            '<i class="fa-solid fa-' + it.icon + '" aria-hidden="true"></i>' +
+            '<span class="tt-admin-todo-body">' +
+            '<strong>' + escapeHtml(it.title) + '</strong>' +
+            '<em>' + escapeHtml(it.desc) + '</em>' +
+            '</span>' +
+            '<i class="fa-solid fa-chevron-right tt-admin-todo-go" aria-hidden="true"></i>' +
+            '</button>').join('') + '</div>';
+
+        host.querySelectorAll('[data-goto]').forEach(btn => {
+            btn.addEventListener('click', () => showPane(btn.getAttribute('data-goto')));
+        });
+    }
+
+    /** 概览里的「本届开合」：报名开关 / 封存 / 设为当前 三个一键操作 */
+    function renderQuickSeasons() {
+        const host = document.getElementById('adminQuickSeasons');
+        if (!host) return;
+        const meta = state.seasonMeta;
+        if (!meta) {
+            host.innerHTML = '<div class="tt-admin-todo-empty">' +
+                '<i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i>' +
+                '<div><strong>读不到赛季设置</strong><br>线上数据库还是上一版脚本。到「连接自检」看看缺什么，' +
+                '报名本身仍然可用。</div></div>';
+            return;
+        }
+        const isCurrent = state.active === meta.id;
+        host.innerHTML = '<div class="tt-admin-quick-row">' +
+            '<div class="tt-admin-quick-cell">' +
+            '<span class="tt-admin-quick-label">报名开关</span>' +
+            '<button type="button" class="tt-admin-switch-btn' + (meta.is_open ? ' is-on' : '') + '" data-quick="toggle-open">' +
+            '<span class="tt-admin-switch-knob"></span>' + (meta.is_open ? '开放中' : '已关闭') + '</button>' +
+            '</div>' +
+            '<div class="tt-admin-quick-cell">' +
+            '<span class="tt-admin-quick-label">归档</span>' +
+            '<button type="button" class="tt-admin-switch-btn' + (meta.is_archived ? ' is-on' : '') + '" data-quick="toggle-archive">' +
+            '<span class="tt-admin-switch-knob"></span>' + (meta.is_archived ? '已封存' : '正常可改') + '</button>' +
+            '</div>' +
+            '<div class="tt-admin-quick-cell">' +
+            '<span class="tt-admin-quick-label">全站默认</span>' +
+            (isCurrent
+                ? '<span class="tt-admin-quick-static"><i class="fa-solid fa-check" aria-hidden="true"></i>就是这一届</span>'
+                : '<button type="button" class="btn btn-secondary btn-sm" data-quick="activate">设为当前赛季</button>') +
+            '</div>' +
+            '</div>';
+
+        host.querySelectorAll('[data-quick]').forEach(btn => {
+            btn.addEventListener('click', () => quickSeasonAction(btn, btn.getAttribute('data-quick')));
+        });
+    }
+
+    async function quickSeasonAction(btn, act) {
+        if (btn.disabled) return;
+        const meta = state.seasonMeta;
+        if (!meta) return;
+        if (act === 'toggle-open' || act === 'toggle-archive') {
+            const archiving = act === 'toggle-archive' && !meta.is_archived;
+            if (archiving && !confirmTwice(btn, '确认封存？', '封存后这一届名单只读，报名页也会提示已归档。')) return;
+            busy(btn, true, '保存中…');
+            const res = await callPlain('admin_upsert_season', {
+                p_id: meta.id, p_name: meta.name,
+                p_open_date: meta.open_date, p_close_date: meta.close_date,
+                p_is_open: act === 'toggle-open' ? !meta.is_open : (archiving ? false : meta.is_open),
+                p_is_test: meta.is_test, p_is_archived: act === 'toggle-archive' ? !meta.is_archived : meta.is_archived,
+                p_note: meta.note || null
+            });
+            busy(btn, false);
+            if (!res.ok) { setMsg(msg(res.code), 'error'); return; }
+            setMsg(act === 'toggle-open'
+                ? (meta.is_open ? '报名已关闭。' : '报名已开放。')
+                : (archiving ? '已封存，这一届从此刻起只读。' : '已解除封存。'), 'ok');
+            await reload();
+            return;
+        }
+        if (act === 'activate') {
+            busy(btn, true, '切换中…');
+            const res = await callPlain('admin_set_active_season', { p_season: meta.id });
+            busy(btn, false);
+            if (!res.ok) { setMsg(msg(res.code), 'error'); return; }
+            setMsg('全站默认届次已切到 ' + meta.id + '。', 'ok');
+            await reload();
+        }
     }
 
     /* ---------------- 报名名单 ---------------- */
@@ -222,8 +486,12 @@ const TT_ADMIN = (function () {
 
     function filteredEntries() {
         const q = state.filters.entries.trim().toLowerCase();
+        const ev = state.filters.entryEvent;
+        const src = state.filters.entrySource;
         return state.entries
-            .filter(e => state.showWithdrawn || e.status === 'confirmed')
+            .filter(e => state.filters.showWithdrawn || e.status === 'confirmed')
+            .filter(e => ev === 'all' || e.event === ev)
+            .filter(e => src === 'all' || e.source === src)
             .filter(e => {
                 if (!q) return true;
                 return [e.real_name, e.grade, e.class_name, teamNameOf(e.team_id), e.event]
@@ -236,17 +504,71 @@ const TT_ADMIN = (function () {
             });
     }
 
+    function chipbar(host, tabs, current, onPick) {
+        if (!host) return;
+        host.innerHTML = tabs.map(t =>
+            '<button type="button" class="tt-admin-chip-btn' + (t.key === current ? ' active' : '') +
+            '" data-chip="' + escapeHtml(t.key) + '" aria-pressed="' + (t.key === current ? 'true' : 'false') + '">' +
+            escapeHtml(t.label) +
+            (t.count != null ? '<em>' + t.count + '</em>' : '') +
+            '</button>').join('');
+        host.querySelectorAll('[data-chip]').forEach(btn => {
+            btn.addEventListener('click', () => onPick(btn.getAttribute('data-chip')));
+        });
+    }
+
+    function renderEntryFilters() {
+        const host = document.getElementById('adminEntryFilters');
+        if (!host) return;
+        const confirmed = confirmedEntries();
+        const tabs = ENTRY_EVENT_TABS.map(t => Object.assign({}, t, {
+            count: t.key === 'all' ? confirmed.length : confirmed.filter(e => e.event === t.key).length
+        })).concat(ENTRY_SOURCE_TABS.filter(t => t.key !== 'all').map(t => Object.assign({}, t, {
+            count: confirmed.filter(e => e.source === t.key).length,
+            group: 'source'
+        })));
+        // 一条 chipbar 同时放「项目」和「来源」：手机上多一行就是多一次滚动
+        const cur = state.filters.entrySource !== 'all' ? state.filters.entrySource : state.filters.entryEvent;
+        host.innerHTML = tabs.map(t =>
+            '<button type="button" class="tt-admin-chip-btn' + (t.key === cur ? ' active' : '') +
+            '" data-chip="' + escapeHtml(t.key) + '" data-group="' + (t.group || 'event') + '"' +
+            ' aria-pressed="' + (t.key === cur ? 'true' : 'false') + '">' +
+            '<i class="fa-solid fa-' + (t.group === 'source' ? (t.key === 'committee' ? 'user-shield' : 'user-pen') : 'circle') + '" aria-hidden="true"></i>' +
+            escapeHtml(t.label) + (t.count != null ? '<em>' + t.count + '</em>' : '') +
+            '</button>').join('') +
+            '<button type="button" class="tt-admin-chip-btn' + (state.filters.showWithdrawn ? ' active' : '') +
+            '" data-chip="withdrawn" data-group="extra" aria-pressed="' + (state.filters.showWithdrawn ? 'true' : 'false') + '">' +
+            '<i class="fa-solid fa-eye" aria-hidden="true"></i>显示已移除' +
+            (state.entries.length - confirmed.length ? '<em>' + (state.entries.length - confirmed.length) + '</em>' : '') +
+            '</button>';
+        host.querySelectorAll('[data-chip]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-chip');
+                const group = btn.getAttribute('data-group');
+                if (group === 'extra') {
+                    state.filters.showWithdrawn = !state.filters.showWithdrawn;
+                } else if (group === 'source') {
+                    state.filters.entrySource = state.filters.entrySource === key ? 'all' : key;
+                } else {
+                    state.filters.entryEvent = key;
+                }
+                renderEntries();
+            });
+        });
+    }
+
     function renderEntries() {
         const host = document.getElementById('adminTable');
         if (!host) return;
         const rows = filteredEntries();
         const stat = document.getElementById('adminStats');
-        const confirmed = state.entries.filter(e => e.status === 'confirmed');
+        const confirmed = confirmedEntries();
         if (stat) {
             stat.textContent = '有效报名 ' + confirmed.length + ' 条' +
                 (rows.length !== confirmed.length ? '（当前筛选出 ' + rows.length + ' 条）' : '') +
-                '；移除后对方可以重新报名';
+                '；移除是软删除，随时能恢复';
         }
+        renderEntryFilters();
 
         if (!rows.length) {
             host.innerHTML = '<div class="tt-empty"><i class="fa-regular fa-folder-open"></i>' +
@@ -326,7 +648,7 @@ const TT_ADMIN = (function () {
         if (lockedSeason()) { setMsg(msg('season_closed'), 'error'); return; }
 
         const teamOpts = ['<option value="">未分配</option>'].concat(
-            state.teams.map(t => '<option value="' + escapeHtml(t.id) + '"' +
+            state.teams.filter(t => t.status !== 'dissolved').map(t => '<option value="' + escapeHtml(t.id) + '"' +
                 (t.id === entry.team_id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>')
         ).join('');
 
@@ -417,12 +739,30 @@ const TT_ADMIN = (function () {
 
     /* ---------------- 队伍 ---------------- */
 
+    function renderTeamFilters() {
+        const host = document.getElementById('adminTeamFilters');
+        if (!host) return;
+        const tabs = TEAM_STATUS_TABS.map(t => Object.assign({}, t, {
+            count: t.key === 'all' ? state.teams.length : state.teams.filter(x => x.status === t.key).length
+        }));
+        chipbar(host, tabs, state.filters.teamStatus, key => {
+            state.filters.teamStatus = key;
+            renderTeams();
+        });
+    }
+
     function renderTeams() {
         const host = document.getElementById('adminTeams');
         if (!host) return;
+        renderTeamFilters();
         const q = state.filters.teams.trim().toLowerCase();
-        const rows = state.teams.filter(t => !q ||
-            (String(t.name) + ' ' + String(t.invite_code)).toLowerCase().indexOf(q) >= 0);
+        const status = state.filters.teamStatus;
+        const rows = state.teams.filter(t => status === 'all' || t.status === status).filter(t => {
+            if (!q) return true;
+            const members = state.entries.filter(e => e.status === 'confirmed' && e.team_id === t.id)
+                .map(m => m.real_name).join(' ');
+            return (String(t.name) + ' ' + String(t.invite_code) + ' ' + members).toLowerCase().indexOf(q) >= 0;
+        });
 
         if (!rows.length) {
             host.innerHTML = '<div class="tt-empty"><i class="fa-regular fa-users-slash"></i>' +
@@ -437,19 +777,27 @@ const TT_ADMIN = (function () {
             rows.map(t => {
                 const members = membersOf(t.id);
                 const statusLabel = t.status === 'locked' ? '已锁定' : (t.status === 'dissolved' ? '已解散' : '招人中');
+                const short = members.length > 0 && members.length < 3;
                 return '<tr data-team="' + escapeHtml(t.id) + '">' +
                     '<td class="tt-name" data-label="队伍">' + escapeHtml(t.name) + '</td>' +
                     '<td data-label="邀请码"><code class="tt-admin-code">' + escapeHtml(t.invite_code || '—') + '</code></td>' +
-                    '<td data-label="成员">' + members.map(m => escapeHtml(m.real_name)).join('、') +
-                    (members.length ? ' <span class="tt-admin-hint">（' + members.length + ' 人）</span>' : '') + '</td>' +
+                    '<td data-label="成员">' + (members.length
+                        ? members.map(m => escapeHtml(m.real_name)).join('、')
+                        : '<span class="tt-admin-hint">还没有队员</span>') +
+                    (members.length ? ' <span class="tt-admin-hint">（' + members.length + ' 人' +
+                        (short ? '，不足 3 人' : '') + '）</span>' : '') + '</td>' +
                     '<td data-label="状态"><span class="tt-admin-state ' +
                     (t.status === 'forming' ? 'is-on' : 'is-off') + '">' + statusLabel + '</span></td>' +
                     '<td data-label="操作"><div class="tt-admin-actions">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-team-act="copy">复制邀请码</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" data-team-act="rename">改名</button>' +
-                    (t.status === 'forming'
-                        ? '<button type="button" class="btn btn-secondary btn-sm" data-team-act="lock">锁定</button>'
-                        : '<button type="button" class="btn btn-secondary btn-sm" data-team-act="unlock">解锁</button>') +
-                    '<button type="button" class="btn btn-secondary btn-sm is-danger" data-team-act="dissolve">解散</button>' +
+                    (t.status === 'dissolved'
+                        ? ''
+                        : (t.status === 'forming'
+                            ? '<button type="button" class="btn btn-secondary btn-sm" data-team-act="lock">锁定</button>'
+                            : '<button type="button" class="btn btn-secondary btn-sm" data-team-act="unlock">解锁</button>')) +
+                    (t.status === 'dissolved' ? '' :
+                        '<button type="button" class="btn btn-secondary btn-sm is-danger" data-team-act="dissolve">解散</button>') +
                     '</div></td>' +
                     '</tr>';
             }).join('') + '</tbody></table></div>';
@@ -467,6 +815,19 @@ const TT_ADMIN = (function () {
         if (lockedSeason()) { setMsg(msg('season_closed'), 'error'); return; }
         const team = state.teams.find(t => t.id === id);
         if (!team) return;
+
+        if (act === 'copy') {
+            const code = String(team.invite_code || '');
+            if (!code) { setMsg('这支队伍没有邀请码。', 'error'); return; }
+            try {
+                await navigator.clipboard.writeText(code);
+                setMsg('邀请码 ' + code + ' 已复制，可以直接发给队长。', 'ok');
+            } catch (e) {
+                // 剪贴板要 https 与授权；拿不到就把码亮出来让人手抄
+                setMsg('邀请码：' + code, 'ok');
+            }
+            return;
+        }
 
         if (act === 'rename') {
             // 就地改：把队名那格换成输入框，比浏览器的 prompt 弹窗更适合手机
@@ -529,8 +890,10 @@ const TT_ADMIN = (function () {
         const q = state.filters.users.trim().toLowerCase();
         const session = TT_AUTH.getSession() || {};
         const rows = state.users
-            .filter(u => !state.onlyAdmins || u.is_admin)
-            .filter(u => !q || (String(u.username) + ' ' + String(u.display_name)).toLowerCase().indexOf(q) >= 0);
+            .filter(u => !state.filters.onlyAdmins || u.is_admin)
+            .filter(u => !q || (String(u.username) + ' ' + String(u.display_name)).toLowerCase().indexOf(q) >= 0)
+            .sort((a, b) => (b.is_admin ? 1 : 0) - (a.is_admin ? 1 : 0) ||
+                String(a.username).localeCompare(String(b.username)));
 
         if (!rows.length) {
             host.innerHTML = '<div class="tt-empty"><i class="fa-regular fa-user"></i><p>没有符合条件的账号。</p></div>';
@@ -569,7 +932,7 @@ const TT_ADMIN = (function () {
 
     /** 危险操作统一用两步确认：第一次点变文案，5 秒内再点才真的执行 */
     function confirmTwice(btn, label, hint) {
-        if (btn.dataset.confirm === '1') { clearTimeout(btn._t); return true; }
+        if (btn.dataset.confirm === '1') { clearTimeout(btn._t); btn.dataset.confirm = ''; return true; }
         if (!btn.dataset.idleLabel) btn.dataset.idleLabel = btn.innerHTML;
         btn.dataset.confirm = '1';
         btn.textContent = label;
@@ -634,7 +997,8 @@ const TT_ADMIN = (function () {
         const host = document.getElementById('adminSeasons');
         if (!host) return;
         if (!state.seasons.length) {
-            host.innerHTML = '<div class="tt-empty"><i class="fa-regular fa-layer-group"></i><p>还没有赛季记录。</p></div>';
+            host.innerHTML = '<div class="tt-empty"><i class="fa-regular fa-layer-group"></i>' +
+                '<p>还没有赛季记录。多半是线上数据库还是上一版脚本——到「连接自检」看看缺什么。</p></div>';
             return;
         }
         host.innerHTML = '<div class="tt-admin-season-list">' + state.seasons.map(s => {
@@ -646,16 +1010,20 @@ const TT_ADMIN = (function () {
                 '<span class="tt-admin-season-name">' + escapeHtml(s.name) + '</span>' +
                 '<span class="tt-admin-chips">' +
                 (isCurrent ? '<span class="tt-admin-chip is-active">当前赛季</span>' : '') +
+                (isViewing ? '<span class="tt-admin-chip">正在查看</span>' : '') +
                 (s.is_test ? '<span class="tt-admin-chip is-test">测试</span>' : '') +
                 (s.is_archived ? '<span class="tt-admin-chip is-locked">已封存</span>' : '') +
                 (s.is_open ? '<span class="tt-admin-chip is-open">报名开放</span>' : '<span class="tt-admin-chip">报名关闭</span>') +
                 '</span></div>' +
                 '<div class="tt-admin-season-meta">' +
-                '<span>' + (s.open_date || '—') + ' 至 ' + (s.close_date || '—') + '</span>' +
-                '<span>' + (s.entries || 0) + ' 条报名 · ' + (s.teams || 0) + ' 支队伍</span>' +
+                '<span><i class="fa-regular fa-calendar" aria-hidden="true"></i> ' +
+                (s.open_date || '未设开始') + ' 至 ' + (s.close_date || '未设截止') + '</span>' +
+                '<span><i class="fa-solid fa-user-group" aria-hidden="true"></i> ' + (s.entries || 0) + ' 条报名 · ' +
+                (s.teams || 0) + ' 支队伍</span>' +
+                (s.note ? '<span><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> ' + escapeHtml(s.note) + '</span>' : '') +
                 '</div>' +
                 '<div class="tt-admin-actions">' +
-                '<a class="btn btn-secondary btn-sm" href="?season=' + encodeURIComponent(s.id) + '">查看</a>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-season-act="view">查看名单</button>' +
                 (isCurrent ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-season-act="activate">设为当前</button>') +
                 '<button type="button" class="btn btn-secondary btn-sm" data-season-act="toggle-open">' +
                 (s.is_open ? '关闭报名' : '开放报名') + '</button>' +
@@ -680,12 +1048,26 @@ const TT_ADMIN = (function () {
         const s = state.seasons.find(x => x.id === id);
         if (!s) return;
 
+        if (act === 'view') {
+            const sel = document.getElementById('adminSeasonSelect');
+            if (sel) { sel.value = id; }
+            state.season = id;
+            state.seasonMeta = s;
+            const url = new URL(window.location.href);
+            url.searchParams.set('season', id);
+            safeStorage.set('wfls-tt-season', id);
+            window.history.replaceState(null, '', url.toString());
+            await reload();
+            showPane('entries');
+            return;
+        }
+
         if (act === 'activate') {
             busy(btn, true, '切换中…');
             const res = await callPlain('admin_set_active_season', { p_season: id });
             busy(btn, false);
             if (!res.ok) { setMsg(msg(res.code), 'error'); return; }
-            setMsg('当前赛季已切到 ' + id + '。', 'ok');
+            setMsg('全站默认届次已切到 ' + id + '。', 'ok');
             await reload();
             return;
         }
@@ -706,6 +1088,8 @@ const TT_ADMIN = (function () {
         }
 
         if (act === 'toggle-archive') {
+            if (!s.is_archived && !confirmTwice(btn, '确认封存？',
+                '封存后这一届名单只读，选手页面会提示已归档。')) return;
             busy(btn, true, '保存中…');
             const res = await callPlain('admin_upsert_season', {
                 p_id: s.id, p_name: s.name,
@@ -734,24 +1118,83 @@ const TT_ADMIN = (function () {
         }
     }
 
+    /* ---------------- 连接自检 ---------------- */
+
+    /**
+     * 报名失败的头号原因不是选手操作，而是线上库还停在上一版脚本：
+     * 没有 public.seasons、entries/teams 没有 season 列、函数没有 p_season。
+     * 这三项在页面上直接列出来，组委会一眼就能判断「要不要去跑一次建表脚本」。
+     */
+    function renderCheckup() {
+        const host = document.getElementById('adminCheckup');
+        if (!host) return;
+        const caps = state.caps || {};
+        const dot = document.getElementById('adminTabDotCheckup');
+        const rows = [
+            {
+                key: 'sdk', name: '账号服务',
+                ok: !caps.unknown, text: '浏览器能连上账号服务',
+                bad: '连不上账号服务：多半是网络把 CDN 拦了，或本机离线'
+            },
+            {
+                key: 'seasonColumn', name: '名单带届次',
+                ok: !!caps.seasonColumn,
+                text: '报名与队伍都记录了所属届次',
+                bad: '名单表还没有届次字段，所有届次共用一份名单'
+            },
+            {
+                key: 'seasonsTable', name: '赛季表',
+                ok: !!caps.seasonsTable,
+                text: '可以开关报名、封存、建测试赛季',
+                bad: '没有赛季表：报名开关与封存用不了'
+            }
+        ];
+        const needFix = rows.filter(r => !r.ok && !caps.unknown);
+        if (dot) dot.hidden = !needFix.length;
+
+        host.innerHTML = rows.map(r =>
+            '<div class="tt-admin-check is-' + (r.ok ? 'ok' : (caps.unknown ? 'unknown' : 'bad')) + '">' +
+            '<i class="fa-solid fa-' + (r.ok ? 'circle-check' : (caps.unknown ? 'circle-question' : 'circle-xmark')) + '" aria-hidden="true"></i>' +
+            '<div><strong>' + escapeHtml(r.name) + '</strong><br>' + escapeHtml(r.ok ? r.text : r.bad) + '</div>' +
+            '</div>').join('') +
+            (caps.unknown
+                ? '<p class="tt-admin-checkup-note">这次没查到结果（网络问题）。点下面的「重新检查」再试一次。</p>'
+                : (needFix.length
+                    ? '<p class="tt-admin-checkup-note is-bad">有 ' + needFix.length + ' 项要修：照下面的三步走一遍。' +
+                      (caps.seasonColumn ? '' : '目前只有正在进行的届次能报名，测试赛季与往届切换会提示「还没开通」。') + '</p>'
+                    : '<p class="tt-admin-checkup-note is-ok">三项都正常，报名、建队、赛季管理都能用。</p>'));
+    }
+
     /* ---------------- 分页签与筛选 ---------------- */
 
-    function bindTabs() {
+    function renderTabCounts() {
+        const ce = document.getElementById('adminTabCountEntries');
+        const ct = document.getElementById('adminTabCountTeams');
+        if (ce) ce.textContent = confirmedEntries().length || '';
+        if (ct) ct.textContent = state.teams.filter(t => t.status !== 'dissolved').length || '';
+    }
+
+    function showPane(name) {
         const tabs = Array.from(document.querySelectorAll('[data-admin-tab]'));
         const panes = Array.from(document.querySelectorAll('[data-admin-pane]'));
         if (!tabs.length) return;
-        const show = name => {
-            tabs.forEach(t => {
-                const on = t.getAttribute('data-admin-tab') === name;
-                t.classList.toggle('active', on);
-                t.setAttribute('aria-selected', on ? 'true' : 'false');
-            });
-            panes.forEach(p => { p.hidden = p.getAttribute('data-admin-pane') !== name; });
-            try { safeStorage.set('wfls-tt-admin-tab', name); } catch (e) { /* 忽略 */ }
-        };
-        tabs.forEach(t => t.addEventListener('click', () => show(t.getAttribute('data-admin-tab'))));
+        tabs.forEach(t => {
+            const on = t.getAttribute('data-admin-tab') === name;
+            t.classList.toggle('active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panes.forEach(p => { p.hidden = p.getAttribute('data-admin-pane') !== name; });
+        safeStorage.set('wfls-tt-admin-tab', name);
+        // 分区切走时把提示清掉，避免上一区的红字留在下一区
+        setMsg('');
+    }
+
+    function bindTabs() {
+        const tabs = Array.from(document.querySelectorAll('[data-admin-tab]'));
+        if (!tabs.length) return;
+        tabs.forEach(t => t.addEventListener('click', () => showPane(t.getAttribute('data-admin-tab'))));
         const saved = safeStorage.get('wfls-tt-admin-tab');
-        if (saved && tabs.some(t => t.getAttribute('data-admin-tab') === saved)) show(saved);
+        if (saved && tabs.some(t => t.getAttribute('data-admin-tab') === saved)) showPane(saved);
     }
 
     function bindFilters() {
@@ -767,10 +1210,31 @@ const TT_ADMIN = (function () {
         bind('adminTeamFilter', 'teams', renderTeams);
         bind('adminUserFilter', 'users', renderUsers);
 
-        const wd = document.getElementById('adminShowWithdrawn');
-        if (wd) wd.addEventListener('change', () => { state.showWithdrawn = wd.checked; renderEntries(); });
         const oa = document.getElementById('adminOnlyAdmins');
-        if (oa) oa.addEventListener('change', () => { state.onlyAdmins = oa.checked; renderUsers(); });
+        if (oa) oa.addEventListener('change', () => { state.filters.onlyAdmins = oa.checked; renderUsers(); });
+
+        const refresh = document.getElementById('adminRefresh');
+        if (refresh) {
+            refresh.addEventListener('click', async () => {
+                busy(refresh, true, '刷新中…');
+                if (typeof TT_AUTH.invalidateCaps === 'function') TT_AUTH.invalidateCaps();
+                await reload();
+                busy(refresh, false);
+                setMsg('数据已刷新。', 'ok');
+            });
+        }
+
+        const recheck = document.getElementById('adminRecheck');
+        if (recheck) {
+            recheck.addEventListener('click', async () => {
+                busy(recheck, true, '检查中…');
+                if (typeof TT_AUTH.invalidateCaps === 'function') TT_AUTH.invalidateCaps();
+                state.caps = (typeof TT_AUTH.capabilities === 'function') ? await TT_AUTH.capabilities() : null;
+                busy(recheck, false);
+                renderCheckup();
+                setMsg('', 'ok');
+            });
+        }
     }
 
     function bindForm() {
@@ -861,7 +1325,6 @@ const TT_ADMIN = (function () {
     async function mount() {
         const root = document.getElementById('adminRoot');
         if (!root) return;
-        // 页面上的赛季跟随地址栏，控制台默认停在当前赛季
         state.season = (typeof ttCurrentSeason === 'function') ? ttCurrentSeason() : '2027';
 
         if (!TT_AUTH.ready()) {
@@ -895,17 +1358,22 @@ const TT_ADMIN = (function () {
         bindForm();
         bindSeasonForm();
 
+        const exportBtn = document.getElementById('adminExport');
+        if (exportBtn) exportBtn.addEventListener('click', () => exportCsv(exportBtn));
+
         await reload();
-        if (!state.seasons.length) {
-            setMsg('赛季表读不到，先确认数据库脚本已经是最新的。', 'error');
+        if (!state.seasons.length && state.caps && !state.caps.seasonsTable) {
+            // 老库：这不是错误页面该做的事，直接把人领到自检页看要补什么
+            showPane('checkup');
         }
     }
 
     function init() {
-        mount().catch(() => {
+        mount().catch(e => {
             renderGate('控制台加载时出了点问题，刷新页面试试；还不行就找技术组的同学。', {
                 title: '加载失败', icon: 'triangle-exclamation'
             });
+            if (window.console && console.error) console.error(e);
         });
     }
 

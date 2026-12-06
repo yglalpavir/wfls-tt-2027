@@ -19,7 +19,80 @@ const TT_AUTH = (function () {
     let client = null;
     let session = null;
 
+    /* ---------- 线上库能力探测 ----------
+       赛季化改造给库加了三样东西：public.seasons 表、entries/teams 的 season 列、
+       以及带 p_season 参数的函数签名。如果线上还跑着上一版脚本，那么每次带赛季的调用
+       都会被 PostgREST 拒成 PGRST202（Could not find the function ... p_season），
+       而调用方只能看到一个笼统的失败码——访客看到的就是「操作没有成功，请稍后再试。」
+       这就是「提交单打报名 / 创建队伍」一直报错的根因。
+
+       这里不再靠猜：先读一次表结构判断能力，再决定走新签名还是旧签名；
+       老库缺赛季列时也退回到不过滤赛季，至少让当前主届报名能继续用。 */
+    const CAP_KEY = 'wfls-tt-db-caps';
+    const CAP_TTL = 5 * 60 * 1000;
+    let _caps = null;
+
     function cfg() { return siteConfig(); }
+
+    /**
+     * 是不是「当前主届」：老库只有一份名单，只允许主届往里写，避免测试数据混进正式名单。
+     * 判据必须严格——清单还没加载出来时 ttSeasonMeta() 会给兜底对象，
+     * 那种情况下把非主届当成主届，就会往正式名单里写测试数据。
+     */
+    function seasonIsDefault(id) {
+        const target = String(id == null ? '' : id).trim();
+        if (!target) return true;
+        const fallback = (typeof TT_DEFAULT_SEASON === 'string') ? TT_DEFAULT_SEASON : '2027';
+        if (target === fallback) return true;
+        // 只有清单里明确标成 active 的届次才算主届；清单没加载时一律不算
+        const list = (typeof _seasonList !== 'undefined') ? _seasonList : null;
+        const meta = list ? list.find(s => s.id === target) : null;
+        return !!(meta && meta.state === 'active');
+    }
+
+    function invalidateCaps() {
+        _caps = null;
+        safeStorage.remove(CAP_KEY);
+    }
+
+    /**
+     * 探测线上库的能力（只读，两次轻量查询）：
+     *   { seasonsTable, seasonColumn, seasonSupport, unknown }
+     * unknown = 连 SDK 都没拉起来（多半是网络），调用方按「照新签名试一次」处理。
+     */
+    async function capabilities() {
+        const now = Date.now();
+        if (_caps && (now - _caps.at) < CAP_TTL) return _caps;
+        try {
+            const cached = safeStorage.getJSON(CAP_KEY);
+            if (cached && cached.url === cfg().SUPABASE_URL && (now - cached.at) < CAP_TTL) {
+                _caps = cached;
+                return _caps;
+            }
+        } catch (e) { /* 忽略 */ }
+
+        const base = {
+            at: now, url: cfg().SUPABASE_URL,
+            seasonsTable: false, seasonColumn: false, seasonSupport: false, unknown: false
+        };
+        let c = null;
+        try { c = await getClient(); } catch (e) { return Object.assign(base, { unknown: true }); }
+        if (!c) return Object.assign(base, { unknown: true });
+        try {
+            const [seasons, entries] = await Promise.all([
+                c.from('seasons').select('id').limit(1),
+                c.from('entries').select('season').limit(1)
+            ]);
+            base.seasonsTable = !seasons.error;
+            base.seasonColumn = !entries.error;
+            base.seasonSupport = base.seasonsTable && base.seasonColumn;
+        } catch (e) {
+            return Object.assign(base, { unknown: true });
+        }
+        _caps = base;
+        safeStorage.setJSON(CAP_KEY, base);
+        return base;
+    }
 
     /**
      * 用户名 → 邮箱本地部分。
@@ -292,7 +365,18 @@ const TT_AUTH = (function () {
         if (!c) return { ok: false, code: 'offline' };
         try {
             const { data, error } = await c.rpc(name, params || {});
-            if (error) return { ok: false, code: 'rpc_failed' };
+            if (error) {
+                /* 把「库里没有这个函数 / 参数对不上」单独标出来：这叫脚本没升级，
+                   不是访客操作错了，页面上要给出能照着做的提示，而不是「请稍后再试」。 */
+                const text = [error.code, error.message, error.details, error.hint]
+                    .filter(Boolean).join(' ');
+                if (/PGRST202|PGRST203|does not exist|Could not find the function/i.test(text)) {
+                    invalidateCaps();
+                    return { ok: false, code: 'schema_outdated', message: text };
+                }
+                if (/permission denied|42501/i.test(text)) return { ok: false, code: 'not_allowed', message: text };
+                return { ok: false, code: 'rpc_failed', message: text };
+            }
             return data || { ok: false, code: 'empty' };
         } catch (e) {
             return { ok: false, code: 'network' };
@@ -308,67 +392,100 @@ const TT_AUTH = (function () {
      * 带赛季的 RPC 包装。
      * 数据库函数的赛季参数一律是「最后一个可选参数」，命名 p_season；
      * 这里统一补上，调用点就不用每处都记得传。
+     *
+     * 线上库如果还停在上一版脚本（没有 p_season），带参数的调用会被 PostgREST 直接拒掉。
+     * 这时：主届退回旧签名重试一次（让报名能继续用），非主届明确告诉调用方「这一届还没开通」。
      */
     async function seasonRpc(name, params) {
         const p = Object.assign({}, params || {});
-        if (!Object.prototype.hasOwnProperty.call(p, 'p_season')) p.p_season = season();
-        return rpc(name, p);
+        const want = season();
+        const already = Object.prototype.hasOwnProperty.call(p, 'p_season');
+        const target = already ? p.p_season : want;
+
+        const caps = await capabilities();
+        if (!caps.unknown && !caps.seasonSupport && !seasonIsDefault(target)) {
+            return { ok: false, code: 'season_unavailable' };
+        }
+        if (!already) p.p_season = want;
+
+        let res = await rpc(name, p);
+        if (res.code !== 'schema_outdated') return res;
+
+        // 旧库：去掉赛季参数再试。只有主届允许落到旧签名上。
+        if (!seasonIsDefault(target)) return { ok: false, code: 'season_unavailable' };
+        const legacy = Object.assign({}, p);
+        delete legacy.p_season;
+        const retry = await rpc(name, legacy);
+        if (retry.ok) {
+            invalidateCaps();
+            retry.legacy = true;
+            retry.season = '';
+        }
+        return retry;
+    }
+
+    /**
+     * 读表：schema 里可能还缺 season 列（老库），拿不到就退回不带赛季的查询，
+     * 并把「全库只有一份名单」这件事如实标出来，而不是让报名表整块空掉。
+     */
+    async function selectRows(withSeason, withoutSeason, seasonId) {
+        let c = null;
+        try { c = await getClient(); } catch (e) { return null; }
+        if (!c) return null;
+        try {
+            const { data, error } = await withSeason(c);
+            if (!error) return data || [];
+        } catch (e) { /* 落到下面 */ }
+        try {
+            const { data, error } = await withoutSeason(c);
+            if (error) return null;
+            const rows = (data || []).map(r => Object.assign({ season: seasonId || null }, r));
+            const caps = await capabilities();
+            if (caps.seasonSupport) invalidateCaps();
+            return rows;
+        } catch (e) {
+            return null;
+        }
     }
 
     async function fetchEntries(opts) {
         const se = (opts && opts.season) || season();
-        let c = null;
-        try { c = await getClient(); } catch (e) { return null; }
-        if (!c) return null;
-        try {
-            const { data, error } = await c
-                .from('entries')
+        return selectRows(
+            c => c.from('entries')
                 .select('id,season,user_id,source,event,real_name,grade,class_name,team_id,status,created_at')
-                .eq('season', se)
+                .eq('season', se).eq('status', 'confirmed')
+                .order('created_at', { ascending: true }),
+            c => c.from('entries')
+                .select('id,user_id,source,event,real_name,grade,class_name,team_id,status,created_at')
                 .eq('status', 'confirmed')
-                .order('created_at', { ascending: true });
-            if (error) return null;
-            return data || [];
-        } catch (e) {
-            return null;
-        }
+                .order('created_at', { ascending: true }),
+            se);
     }
 
     async function fetchTeams(opts) {
         const se = (opts && opts.season) || season();
-        let c = null;
-        try { c = await getClient(); } catch (e) { return null; }
-        if (!c) return null;
-        try {
-            const { data, error } = await c
-                .from('teams')
+        return selectRows(
+            c => c.from('teams')
                 .select('id,season,name,captain_id,invite_code,status,created_at')
-                .eq('season', se)
-                .neq('status', 'dissolved');
-            if (error) return null;
-            return data || [];
-        } catch (e) {
-            return null;
-        }
+                .eq('season', se).neq('status', 'dissolved'),
+            c => c.from('teams')
+                .select('id,name,captain_id,invite_code,status,created_at')
+                .neq('status', 'dissolved'),
+            se);
     }
 
     /** 某个赛季的全部报名（含已撤回），管理台用 */
     async function fetchSeasonEntries(seasonId) {
         const se = seasonId || season();
-        let c = null;
-        try { c = await getClient(); } catch (e) { return null; }
-        if (!c) return null;
-        try {
-            const { data, error } = await c
-                .from('entries')
+        return selectRows(
+            c => c.from('entries')
                 .select('id,season,user_id,source,event,real_name,grade,class_name,team_id,status,created_at,withdrawn_at')
                 .eq('season', se)
-                .order('created_at', { ascending: true });
-            if (error) return null;
-            return data || [];
-        } catch (e) {
-            return null;
-        }
+                .order('created_at', { ascending: true }),
+            c => c.from('entries')
+                .select('id,user_id,source,event,real_name,grade,class_name,team_id,status,created_at,withdrawn_at')
+                .order('created_at', { ascending: true }),
+            se);
     }
 
     /** 管理员：只读探测，不改任何数据；探测结果顺手记进会话，导航入口靠它显示 */
@@ -414,7 +531,8 @@ const TT_AUTH = (function () {
     return {
         ready, getSession, restore, register, login, logout, rpc, seasonRpc,
         season, fetchEntries, fetchTeams, fetchSeasonEntries, amIAdmin, fetchAccountMode, markAdmin,
-        usernameToEmail, emailLocalPart, isValidUsername, isEnrollOpen
+        usernameToEmail, emailLocalPart, isValidUsername, isEnrollOpen,
+        capabilities, invalidateCaps
     };
 })();
 

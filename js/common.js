@@ -197,15 +197,6 @@ function ttSeasonLabel(season) {
     return /^[0-9]{4,8}$/.test(id) ? (id + ' 届') : id;
 }
 
-/** 当前赛季的数据（清单里的 label / badge / state），取不到时给个兜底对象 */
-function ttSeasonMeta(season) {
-    const id = season || ttCurrentSeason();
-    const list = _seasonList || TT_FALLBACK_SEASONS;
-    return list.find(s => s.id === id) ||
-        TT_FALLBACK_SEASONS.find(s => s.id === id) ||
-        { id, label: ttSeasonLabel(id), badge: '', state: /^[0-9]+$/.test(id) ? 'active' : 'test' };
-}
-
 /** 当前赛季在清单里的条目（取不到时返回按 id 生成的默认项） */
 function ttSeasonMeta(season) {
     const id = season || ttCurrentSeason();
@@ -614,54 +605,159 @@ async function initAccountNav() {
     } catch (e) { /* 探测失败就保持隐藏 */ }
 }
 
-/* ---------- 赛季切换 UI ---------- */
+/* ---------- 赛季切换 UI ----------
+   以前只有页脚上方一条胶囊：手机要滚到底才找得到，桌面端也躲得远。
+   现在三处共用同一份渲染逻辑，且都写明「当前是哪一届、每一届是什么状态」：
+     1. 顶栏（桌面）   —— 下拉菜单，随时可见
+     2. 抽屉（手机）   —— 导航里直接换，不用滚到底
+     3. 页脚上方       —— 保留原来的胶囊条，补齐当前届次与提示
+   只保留一份状态文案与一个跳转函数 ttSetSeason()，三处行为一致。 */
+
+const TT_SEASON_STATE_LABEL = { active: '进行中', archive: '归档', test: '联调' };
+let _seasonBarWired = false;
+
+function ttSeasonStateLabel(state) {
+    return TT_SEASON_STATE_LABEL[state] || '';
+}
+
+/** 届次按钮的 HTML（三处切换器共用，避免各有各的写法） */
+function ttSeasonButtonHtml(s, cur, extraClass) {
+    const on = s.id === cur;
+    const label = ttSeasonStateLabel(s.state);
+    return '<button type="button" class="season-option' + (on ? ' active' : '') +
+        (extraClass ? ' ' + extraClass : '') +
+        '" data-season="' + escapeHtml(s.id) + '" role="tab"' +
+        ' aria-selected="' + (on ? 'true' : 'false') + '"' +
+        (on ? ' aria-current="true"' : '') + '>' +
+        '<span class="season-option-label">' + escapeHtml(s.label) + '</span>' +
+        (label ? '<em class="season-option-badge is-' + escapeHtml(s.state) + '">' + escapeHtml(label) + '</em>' : '') +
+        (on ? '<i class="fa-solid fa-check season-option-check" aria-hidden="true"></i>' : '') +
+        '</button>';
+}
+
+/** 给一组容器里的届次按钮绑上跳转；点完立刻变「正在切换」，避免以为没反应 */
+function ttBindSeasonButtons(root) {
+    if (!root) return;
+    root.querySelectorAll('[data-season]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const s = btn.getAttribute('data-season');
+            if (!ttIsSeasonId(s) || s === ttCurrentSeason()) return;
+            root.querySelectorAll('[data-season]').forEach(b => {
+                b.classList.remove('is-switching');
+                b.removeAttribute('aria-busy');
+            });
+            btn.classList.add('is-switching');
+            btn.setAttribute('aria-busy', 'true');
+            ttSetSeason(s);
+        });
+    });
+}
 
 async function initSeasonBar() {
-    const bar = document.getElementById('seasonBar');
-    if (!bar) return;
-    const tabs = bar.querySelector('.season-bar-tabs') || bar;
     const list = await ttSeasons();
+    const cur = ttCurrentSeason();
+    const curMeta = list.find(s => s.id === cur) ||
+        { id: cur, label: ttSeasonLabel(cur), state: '', badge: '' };
+    const curState = ttSeasonStateLabel(curMeta.state);
 
-    function paint() {
-        const cur = ttCurrentSeason();
-        tabs.innerHTML = list.map(s =>
-            '<button type="button" class="season-tab' + (s.id === cur ? ' active' : '') +
-            '" data-season="' + escapeHtml(s.id) + '" role="tab"' +
-            ' aria-selected="' + (s.id === cur ? 'true' : 'false') + '">' +
-            escapeHtml(s.label) +
-            (s.badge ? '<em>' + escapeHtml(s.badge) + '</em>' : '') +
-            '</button>').join('');
-        tabs.querySelectorAll('[data-season]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const s = btn.getAttribute('data-season');
-                if (s === ttCurrentSeason()) return;
-                // 切届要整页重取数据：先给个「正在切换」的状态，避免点了没反应
-                btn.classList.add('is-switching');
-                btn.setAttribute('aria-busy', 'true');
-                ttSetSeason(s);
-            });
+    /* 启动时可能被调用两次（initCommon 与 ttBootShell），document 级的关闭监听只绑一次 */
+    if (!_seasonBarWired) {
+        _seasonBarWired = true;
+        document.addEventListener('click', e => {
+            const host = document.getElementById('navSeason');
+            if (!host || !host.classList.contains('is-open')) return;
+            if (host.contains(e.target)) return;
+            host.classList.remove('is-open');
+            const menu = host.querySelector('.nav-season-menu');
+            const btn = host.querySelector('.nav-season-btn');
+            if (menu) menu.hidden = true;
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+        document.addEventListener('keydown', e => {
+            const host = document.getElementById('navSeason');
+            if (e.key !== 'Escape' || !host || !host.classList.contains('is-open')) return;
+            host.classList.remove('is-open');
+            const menu = host.querySelector('.nav-season-menu');
+            const btn = host.querySelector('.nav-season-btn');
+            if (menu) menu.hidden = true;
+            if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.focus(); }
         });
     }
 
-    // 先用清单（ttSeasons 已经等过了）画一次；如果是一次网络失败退回了内置清单，
-    // 之后再补一次真实清单，免得测试赛季那一项一直不出现
-    paint();
-    if (_seasonList.length <= TT_FALLBACK_SEASONS.length) {
+    /* ---- 1 & 2：顶栏下拉 + 抽屉列表 ---- */
+    const navHost = document.getElementById('navSeason');
+    const drawerHost = document.getElementById('navSeasonDrawer');
+    if (navHost) {
+        navHost.hidden = false;
+        navHost.innerHTML =
+            '<button type="button" class="nav-season-btn" id="navSeasonBtn"' +
+            ' aria-haspopup="listbox" aria-expanded="false" aria-controls="navSeasonMenu">' +
+            '<i class="fa-solid fa-layer-group" aria-hidden="true"></i>' +
+            '<span class="nav-season-btn-label">' + escapeHtml(curMeta.label) + '</span>' +
+            (curState ? '<em class="nav-season-btn-badge is-' + escapeHtml(curMeta.state) + '">' + escapeHtml(curState) + '</em>' : '') +
+            '<i class="fa-solid fa-chevron-down nav-season-caret" aria-hidden="true"></i>' +
+            '</button>' +
+            '<div class="nav-season-menu" id="navSeasonMenu" role="listbox" aria-label="切换届次" hidden>' +
+            '<p class="nav-season-menu-title">切换届次<span>全站同步</span></p>' +
+            list.map(s => ttSeasonButtonHtml(s, cur)).join('') +
+            '</div>';
+
+        const btn = navHost.querySelector('#navSeasonBtn');
+        const menu = navHost.querySelector('#navSeasonMenu');
+        const setOpen = on => {
+            menu.hidden = !on;
+            btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+            navHost.classList.toggle('is-open', on);
+        };
+        btn.addEventListener('click', e => {
+            e.stopPropagation();
+            setOpen(menu.hidden);
+        });
+        ttBindSeasonButtons(menu);
+    }
+    if (drawerHost) {
+        drawerHost.innerHTML =
+            '<div class="drawer-season">' +
+            '<span class="drawer-season-label"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>届次</span>' +
+            '<div class="drawer-season-tabs" role="tablist" aria-label="切换届次">' +
+            list.map(s => ttSeasonButtonHtml(s, cur, 'drawer-season-option')).join('') +
+            '</div></div>';
+        ttBindSeasonButtons(drawerHost);
+    }
+
+    /* ---- 3：页脚上方的胶囊条 ---- */
+    const bar = document.getElementById('seasonBar');
+    if (bar) {
+        const tabs = bar.querySelector('.season-bar-tabs');
+        const hintEl = document.getElementById('seasonBarHint');
+        if (hintEl) {
+            // 当前是哪一届由胶囊高亮 + 勾选表示，提示只说明「切换会怎样」
+            hintEl.textContent = curMeta.state === 'archive'
+                ? '这一届已归档，名单与赛果只作留存'
+                : (curMeta.state === 'test' ? '联调用届次，数据可以随时清空' : '切换后全站都看这一届');
+        }
+        if (tabs) {
+            tabs.innerHTML = list.map(s => ttSeasonButtonHtml(s, cur, 'season-tab')).join('');
+            ttBindSeasonButtons(bar);
+        }
+    }
+
+    /* 清单若先退回内置版本（网络抖了一下），补一次真实清单再重画 */
+    if (_seasonList && _seasonList.length <= TT_FALLBACK_SEASONS.length) {
         ttSeasons().then(real => {
-            if (real.length > list.length) {
-                list.length = 0;
-                real.forEach(s => list.push(s));
-                paint();
+            if (real.length > _seasonList.length) {
+                _seasonList = real;
+                initSeasonBar();
             }
         }).catch(() => { /* 忽略 */ });
     }
 
-    /* 让 <select> 与胶囊按钮两种形态都能用（页脚上方用胶囊，管理台用 select） */
+    /* <select> 形态（管理台等）也读同一份清单 */
     document.querySelectorAll('[data-season-select]').forEach(sel => {
         sel.innerHTML = list.map(s =>
             '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.label) +
             (s.badge ? '（' + escapeHtml(s.badge) + '）' : '') + '</option>').join('');
-        sel.value = ttCurrentSeason();
+        sel.value = cur;
         sel.addEventListener('change', () => ttSetSeason(sel.value));
     });
 }

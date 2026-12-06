@@ -22,9 +22,11 @@
         '            <li class="nav-item"><a href="news.html" class="nav-link">资讯</a></li>',
         '            <li class="nav-item"><a href="enroll.html" class="nav-link">报名</a></li>',
         '            <li class="nav-item nav-item-admin" data-admin-only hidden><a href="admin.html" class="nav-link nav-link-admin"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>组委会控制台</a></li>',
+        '            <li class="nav-item nav-item-season"><div class="nav-season-drawer" id="navSeasonDrawer"></div></li>',
         '            <li class="nav-item nav-item-mobile-account"><a href="register.html" class="nav-link" id="navAccountMobile">登录 / 注册</a></li>',
         '        </ul>',
         '        <div class="nav-actions">',
+        '            <div class="nav-season" id="navSeason" hidden></div>',
         '            <button class="search-toggle" id="searchToggle" data-search-open type="button" aria-label="搜索">',
         '                <i class="fa-solid fa-magnifying-glass"></i>',
         '            </button>',
@@ -133,14 +135,14 @@
         '</nav>'
     ].join('\n');
 
-    // 赛季切换（放在页脚上方，桌面与手机都可见）；具体有哪些届次由 js/common.js 按 data/seasons.json 渲染
+    // 赛季切换（桌面：页脚上方 + 顶栏下拉；手机：页脚上方 + 抽屉里）
+    // 具体有哪些届次由 js/common.js 按 data/seasons.json 渲染，模板只留骨架。
+    // 当前届次由胶囊自身的高亮 + 勾选表示，不再另写一行同名文字。
     var SEASON_HTML = [
         '<div class="season-bar" id="seasonBar">',
-        '    <span class="season-bar-label">届次</span>',
-        '    <div class="season-bar-tabs" role="tablist">',
-        '        <button type="button" class="season-tab" data-season="2027" role="tab">2027 届<em>进行中</em></button>',
-        '        <button type="button" class="season-tab" data-season="2026" role="tab">2026 届<em>归档</em></button>',
-        '    </div>',
+        '    <span class="season-bar-label"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>届次</span>',
+        '    <div class="season-bar-tabs" role="tablist" aria-label="切换届次"></div>',
+        '    <span class="season-bar-hint" id="seasonBarHint"></span>',
         '</div>'
     ].join('\n');
 

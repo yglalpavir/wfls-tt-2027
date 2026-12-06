@@ -33,6 +33,12 @@ const TT_ENROLL = (function () {
         offline: '账号服务暂时不可用，可以先联系组委会代报。',
         sdk_offline: '登录组件没有加载出来（多半是网络把 CDN 拦了）。换 Wi-Fi 或流量再试，也可以直接找组委会代报。',
         network: '网络不太稳定，请稍后再试。',
+        /* 这两条以前都并成「操作没有成功，请稍后再试」，把可自愈的问题说成了玄学故障。
+           现在分开：schema_outdated = 报名服务还没准备好（组委会那边处理一次就好），
+           not_allowed = 当前账号没权限做这件事。面向选手，不写脚本名与文件名。 */
+        schema_outdated: '报名通道正在维护，暂时提交不了。请稍后再试；着急的话可以先在社团 QQ 群里找组委会代报。',
+        season_unavailable: '这一届还没开通报名。目前只有正在进行的届次可以报名，往届名单只作留存展示。',
+        not_allowed: '当前账号没有权限做这件事。想改报名信息，请在社团 QQ 群里找组委会。',
         rpc_failed: '操作没有成功，请稍后再试。',
         empty: '操作没有成功，请稍后再试。',
         bad_event: '项目类型不正确。',
@@ -247,28 +253,75 @@ const TT_ENROLL = (function () {
         return ['高一', '高二', '高三'].map(g => '<option value="' + g + '">' + g + '</option>').join('');
     }
 
+    /**
+     * 报名页自己的届次切换。
+     * 原来只有一句「要换届次请用页面底部的届次切换」——底部的条只在页脚上方，
+     * 手机上要滚很久才看得到，而报名人真正关心的就是「我在报哪一届」。
+     * 这里把届次做成报名卡内的分段控件：当前届次一眼可见，换一届就地点击。
+     */
+    function seasonSwitcherHtml(ctx) {
+        const meta = ctx.seasonMeta || {};
+        const cur = (meta.id || ttCurrentSeason());
+        const list = ctx.seasons || [];
+        const isTest = !!(TT.state && TT.state.tournament && TT.state.tournament.test);
+        const head = '<div class="tt-season-switch">' +
+            '<div class="tt-season-switch-head">' +
+            '<span class="tt-season-switch-label"><i class="fa-solid fa-' + (isTest ? 'flask' : 'layer-group') +
+            '" aria-hidden="true"></i>报名届次</span>' +
+            '<span class="tt-season-switch-current">' + escapeHtml(meta.label || ttSeasonLabel(cur)) + '</span>' +
+            '</div>';
+        if (list.length <= 1) return head + '</div>';
+        return head +
+            '<div class="tt-season-switch-tabs" role="tablist" aria-label="切换报名届次">' +
+            list.map(s => {
+                const on = s.id === cur;
+                const state = s.state || 'active';
+                const badge = state === 'archive' ? '归档' : (state === 'test' ? '联调' : '');
+                return '<button type="button" class="tt-season-switch-tab' + (on ? ' active' : '') +
+                    ' is-' + escapeHtml(state) + '" role="tab" data-enroll-season="' + escapeHtml(s.id) +
+                    '" aria-selected="' + (on ? 'true' : 'false') + '">' +
+                    escapeHtml(s.label || s.id) +
+                    (badge ? '<em>' + escapeHtml(badge) + '</em>' : '') +
+                    '</button>';
+            }).join('') +
+            '</div>' +
+            '<p class="tt-season-switch-hint" id="ttSeasonSwitchHint">' +
+            '换一届 = 换一份名单；正在进行的届次才收新报名。</p>' +
+            '</div>';
+    }
+
+    function bindSeasonSwitcher(host) {
+        host.querySelectorAll('[data-enroll-season]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-enroll-season');
+                if (!ttIsSeasonId(id) || id === ttCurrentSeason()) return;
+                btn.classList.add('is-switching');
+                btn.setAttribute('aria-busy', 'true');
+                ttSetSeason(id);
+            });
+        });
+    }
+
     function renderSignedIn(host, ctx) {
         const open = TT_AUTH.isEnrollOpen(ctx.seasonMeta);
         const meta = ctx.seasonMeta || {};
         const seasonLabel = meta.label || ((typeof ttSeasonLabel === 'function') ? ttSeasonLabel(ttCurrentSeason()) : ttCurrentSeason());
-        const isTest = !!(TT.state && TT.state.tournament && TT.state.tournament.test);
         const mine = ctx.myEntries || [];
         const singles = mine.find(e => e.event === 'singles');
         const team = mine.find(e => e.event === 'team');
         const myTeam = ctx.teams.find(t => t.id === (team && team.team_id));
+        const closed = (meta.state === 'archive') || meta.is_archived === true;
         const lockNote = open ? '' :
             '<div class="tt-note-box tt-lock-note">' +
             '<i class="fa-solid fa-lock" aria-hidden="true"></i>' +
-            '<div><strong>' + escapeHtml(seasonLabel) + ' 报名已截止</strong><br>需要补报或更正信息，请在社团 QQ 群（' +
-            escapeHtml(siteConfig().QQ_GROUP) + '）联系组委会代为办理。</div>' +
+            '<div><strong>' + escapeHtml(seasonLabel) + ' 报名已截止</strong><br>' +
+            (closed
+                ? '这一届的名单已经归档，只作留存展示。要参赛请切到正在进行的届次。'
+                : '需要补报或更正信息，请在社团 QQ 群（' + escapeHtml(siteConfig().QQ_GROUP) + '）联系组委会代为办理。') +
+            '</div>' +
             '</div>';
-        const seasonTag = '<p class="tt-season-note">' +
-            '<i class="fa-solid fa-' + (isTest ? 'flask' : 'layer-group') + '" aria-hidden="true"></i>' +
-            '当前报名届次：<strong>' + escapeHtml(seasonLabel) + '</strong>' +
-            (isTest ? '<span class="tt-admin-chip is-test">测试赛季</span>' : '') +
-            '<span class="tt-season-note-hint">要换届次请用页面底部的届次切换</span></p>';
 
-        host.innerHTML = seasonTag + lockNote +
+        host.innerHTML = seasonSwitcherHtml(ctx) + lockNote +
             '<div class="tt-tabs" role="tablist">' +
             '<button type="button" class="tt-tab active" data-enroll-tab="singles" role="tab" aria-selected="true">单打</button>' +
             '<button type="button" class="tt-tab" data-enroll-tab="team" role="tab" aria-selected="false">团体</button>' +
@@ -308,6 +361,8 @@ const TT_ENROLL = (function () {
                 });
             });
         });
+
+        bindSeasonSwitcher(host);
 
         const sm = host.querySelector('#ttSinglesMsg');
         const sBtn = host.querySelector('#ttEnrollSingles');
@@ -551,7 +606,8 @@ const TT_ENROLL = (function () {
             teams: teams || [],
             sessionId: session.id,
             myEntries: (entries || []).filter(e => e.user_id === session.id),
-            seasonMeta: (typeof ttSeasonMeta === 'function') ? ttSeasonMeta() : null
+            seasonMeta: (typeof ttSeasonMeta === 'function') ? ttSeasonMeta() : null,
+            seasons: (typeof ttSeasons === 'function') ? await ttSeasons() : []
         };
         renderSignedIn(host, ctx);
     }

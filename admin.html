@@ -34,153 +34,238 @@
             <div id="adminGate" hidden></div>
 
             <div id="adminRoot" hidden>
-                <!-- 概览 -->
-                <div class="tt-admin-summary" id="adminSummary"></div>
-
-                <!-- 分页签 -->
-                <div class="tt-admin-tabs" role="tablist" aria-label="控制台分区">
-                    <button type="button" class="tt-admin-tab active" role="tab" aria-selected="true" data-admin-tab="entries">
-                        <i class="fa-solid fa-list-check" aria-hidden="true"></i><span>报名名单</span>
-                    </button>
-                    <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="teams">
-                        <i class="fa-solid fa-users" aria-hidden="true"></i><span>队伍</span>
-                    </button>
-                    <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="accounts">
-                        <i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>账号与权限</span>
-                    </button>
-                    <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="seasons">
-                        <i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>赛季</span>
-                    </button>
-                </div>
-
-                <div class="tt-admin-msg" id="adminMsg" role="status" aria-live="polite"></div>
-
-                <!-- 报名名单 -->
-                <div class="tt-admin-pane" data-admin-pane="entries">
-                    <div class="tt-block">
-                        <div class="tt-block-head">
-                            <h2>代报一条报名</h2>
-                            <p>没有账号的同学也能录进来；录完立刻出现在报名表</p>
+                <div class="tt-admin-shell">
+                    <!-- 左：分区导航 + 当前届次（手机端折叠成横向标签条） -->
+                    <aside class="tt-admin-rail">
+                        <div class="tt-admin-rail-season" id="adminRailSeason"></div>
+                        <nav class="tt-admin-nav" id="adminNav" role="tablist" aria-label="控制台分区">
+                            <button type="button" class="tt-admin-tab active" role="tab" aria-selected="true" data-admin-tab="overview">
+                                <i class="fa-solid fa-gauge-high" aria-hidden="true"></i><span>概览</span>
+                            </button>
+                            <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="entries">
+                                <i class="fa-solid fa-list-check" aria-hidden="true"></i><span>报名名单</span>
+                                <em class="tt-admin-tab-count" id="adminTabCountEntries"></em>
+                            </button>
+                            <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="teams">
+                                <i class="fa-solid fa-users" aria-hidden="true"></i><span>队伍</span>
+                                <em class="tt-admin-tab-count" id="adminTabCountTeams"></em>
+                            </button>
+                            <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="accounts">
+                                <i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>账号与权限</span>
+                            </button>
+                            <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="seasons">
+                                <i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>赛季</span>
+                            </button>
+                            <button type="button" class="tt-admin-tab" role="tab" aria-selected="false" data-admin-tab="checkup">
+                                <i class="fa-solid fa-stethoscope" aria-hidden="true"></i><span>连接自检</span>
+                                <em class="tt-admin-tab-dot" id="adminTabDotCheckup" hidden></em>
+                            </button>
+                        </nav>
+                        <div class="tt-admin-rail-foot">
+                            <button type="button" class="tt-admin-rail-refresh" id="adminRefresh">
+                                <i class="fa-solid fa-rotate" aria-hidden="true"></i><span>刷新数据</span>
+                            </button>
+                            <a class="tt-admin-rail-link" href="entrants.html">
+                                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span>看公开报名表</span>
+                            </a>
                         </div>
-                        <div class="tt-form-card tt-form-card-flat">
-                            <form id="adminForm" novalidate>
-                                <div class="tt-form-grid">
-                                    <div class="tt-form-row"><label for="adminEvent">项目</label>
-                                        <select id="adminEvent" name="event">
-                                            <option value="singles">单打</option>
-                                            <option value="team">团体</option>
-                                        </select>
-                                    </div>
-                                    <div class="tt-form-row"><label for="adminName">真实姓名</label>
-                                        <input id="adminName" name="realName" required autocomplete="off" placeholder="与学籍一致">
-                                    </div>
-                                    <div class="tt-form-row"><label for="adminGrade">年级</label>
-                                        <input id="adminGrade" name="grade" required autocomplete="off" placeholder="高一 / 高二 / 高三">
-                                    </div>
-                                    <div class="tt-form-row"><label for="adminClass">班级</label>
-                                        <input id="adminClass" name="className" required autocomplete="off" placeholder="例如 高二6班">
-                                    </div>
-                                    <div class="tt-form-row"><label for="adminTeam">所属队伍（团体赛才填）</label>
-                                        <select id="adminTeam" name="teamId"><option value="">暂不分配</option></select>
+                    </aside>
+
+                    <!-- 右：分区内容 -->
+                    <div class="tt-admin-main">
+                        <div class="tt-admin-topline">
+                            <div class="tt-admin-topline-season" id="adminTopSeason"></div>
+                            <div class="tt-admin-topline-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" id="adminExport">
+                                    <i class="fa-solid fa-download" aria-hidden="true"></i> 导出名单
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="tt-admin-msg" id="adminMsg" role="status" aria-live="polite"></div>
+
+                        <!-- ===================== 概览 ===================== -->
+                        <div class="tt-admin-pane" data-admin-pane="overview">
+                            <div class="tt-admin-summary" id="adminSummary"></div>
+
+                            <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>待处理</h2>
+                                    <p>系统按名单规则自动挑出来的，逐条点开就能改</p>
+                                </div>
+                                <div class="tt-admin-todo" id="adminTodos"></div>
+                            </div>
+
+                            <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>本届开合</h2>
+                                    <p>报名开关与封存都即时生效，刷新选手页面即可看到</p>
+                                </div>
+                                <div class="tt-admin-quick" id="adminQuickSeasons"></div>
+                            </div>
+                        </div>
+
+                        <!-- ===================== 报名名单 ===================== -->
+                        <div class="tt-admin-pane" data-admin-pane="entries" hidden>
+                            <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>代报一条报名</h2>
+                                    <p>没有账号的同学也能录进来；录完立刻出现在报名表</p>
+                                </div>
+                                <div class="tt-form-card tt-form-card-flat">
+                                    <form id="adminForm" novalidate>
+                                        <div class="tt-form-grid">
+                                            <div class="tt-form-row"><label for="adminEvent">项目</label>
+                                                <select id="adminEvent" name="event">
+                                                    <option value="singles">单打</option>
+                                                    <option value="team">团体</option>
+                                                </select>
+                                            </div>
+                                            <div class="tt-form-row"><label for="adminName">真实姓名</label>
+                                                <input id="adminName" name="realName" required autocomplete="off" placeholder="与学籍一致">
+                                            </div>
+                                            <div class="tt-form-row"><label for="adminGrade">年级</label>
+                                                <select id="adminGrade" name="grade">
+                                                    <option value="高一">高一</option>
+                                                    <option value="高二">高二</option>
+                                                    <option value="高三">高三</option>
+                                                </select>
+                                            </div>
+                                            <div class="tt-form-row"><label for="adminClass">班级</label>
+                                                <input id="adminClass" name="className" required autocomplete="off" placeholder="例如 高二6班">
+                                            </div>
+                                            <div class="tt-form-row"><label for="adminTeam">所属队伍（团体赛才填）</label>
+                                                <select id="adminTeam" name="teamId"><option value="">暂不分配</option></select>
+                                            </div>
+                                        </div>
+                                        <div class="tt-form-actions">
+                                            <button type="submit" class="btn btn-primary btn-sm">添加报名</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>报名名单</h2>
+                                    <p id="adminStats"></p>
+                                </div>
+                                <div class="tt-admin-toolbar">
+                                    <div class="tt-admin-search">
+                                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                        <input type="search" id="adminFilter" placeholder="按姓名 / 班级 / 队伍筛选" autocomplete="off" aria-label="筛选报名">
                                     </div>
                                 </div>
+                                <div class="tt-admin-chipbar" id="adminEntryFilters" role="group" aria-label="按条件筛选报名"></div>
+                                <div class="tt-panel glass-card"><div id="adminTable"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- ===================== 队伍 ===================== -->
+                        <div class="tt-admin-pane" data-admin-pane="teams" hidden>
+                            <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>队伍</h2>
+                                    <p>改名、锁定、解散都在这里；解散会同时撤下队员的团体报名</p>
+                                </div>
+                                <div class="tt-admin-toolbar">
+                                    <div class="tt-admin-search">
+                                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                        <input type="search" id="adminTeamFilter" placeholder="按队名 / 邀请码 / 队员筛选" autocomplete="off" aria-label="筛选队伍">
+                                    </div>
+                                </div>
+                                <div class="tt-admin-chipbar" id="adminTeamFilters" role="group" aria-label="按条件筛选队伍"></div>
+                                <div class="tt-panel glass-card"><div id="adminTeams"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- ===================== 账号与权限 ===================== -->
+                        <div class="tt-admin-pane" data-admin-pane="accounts" hidden>
+                            <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>账号与权限</h2>
+                                    <p>管理员可以代报与改名单；撤销后对方刷新页面即生效</p>
+                                </div>
+                                <div class="tt-admin-toolbar">
+                                    <div class="tt-admin-search">
+                                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                        <input type="search" id="adminUserFilter" placeholder="按用户名 / 显示名筛选" autocomplete="off" aria-label="筛选账号">
+                                    </div>
+                                    <div class="tt-admin-switch">
+                                        <label for="adminOnlyAdmins">
+                                            <input type="checkbox" id="adminOnlyAdmins"> 只看管理员
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="tt-panel glass-card"><div id="adminUsers"></div></div>
+                            </div>
+
+                            <div class="tt-block">
+                                <div class="tt-block-head"><h2>报名校验强度</h2><p>对外版一人一号；内测版方便一个人开多个号走流程</p></div>
+                                <div class="tt-admin-choice" id="adminAccountMode" role="radiogroup" aria-label="报名校验强度"></div>
+                            </div>
+                        </div>
+
+                        <!-- ===================== 赛季 ===================== -->
+                        <div class="tt-admin-pane" data-admin-pane="seasons" hidden>
+                            <div class="tt-block">
+                                <div class="tt-block-head"><h2>全部届次</h2><p>点一届就能看它的名单与队伍；「当前赛季」是全站默认届次</p></div>
+                                <div class="tt-panel glass-card"><div id="adminSeasons"></div></div>
+                            </div>
+
+                            <div class="tt-block">
+                                <div class="tt-block-head"><h2>新建 / 修改赛季</h2><p>编号用 4–8 位数字，方便和届次对上；测试赛季请勾上「测试」</p></div>
+                                <div class="tt-form-card tt-form-card-flat">
+                                    <form id="adminSeasonForm" novalidate>
+                                        <div class="tt-form-grid">
+                                            <div class="tt-form-row"><label for="seasonId">赛季编号</label>
+                                                <input id="seasonId" name="id" required autocomplete="off" placeholder="例如 2028">
+                                            </div>
+                                            <div class="tt-form-row"><label for="seasonName">名称</label>
+                                                <input id="seasonName" name="name" autocomplete="off" placeholder="例如 2028 届校锦标赛">
+                                            </div>
+                                            <div class="tt-form-row"><label for="seasonOpen">报名开始</label>
+                                                <input id="seasonOpen" name="openDate" type="date">
+                                            </div>
+                                            <div class="tt-form-row"><label for="seasonClose">报名截止</label>
+                                                <input id="seasonClose" name="closeDate" type="date">
+                                            </div>
+                                        </div>
+                                        <div class="tt-admin-checks">
+                                            <label><input type="checkbox" id="seasonIsOpen" name="isOpen"> 报名开放</label>
+                                            <label><input type="checkbox" id="seasonIsTest" name="isTest"> 测试赛季</label>
+                                            <label><input type="checkbox" id="seasonIsArchived" name="isArchived"> 封存（只读）</label>
+                                        </div>
+                                        <div class="tt-form-actions"><button type="submit" class="btn btn-primary btn-sm">保存赛季</button></div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ===================== 连接自检 ===================== -->
+                        <div class="tt-admin-pane" data-admin-pane="checkup" hidden>
+                            <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>连接自检</h2>
+                                    <p>报名失败最常见的原因是数据库脚本没跟上这一版；这里直接告诉你缺什么</p>
+                                </div>
+                                <div class="tt-admin-checkup" id="adminCheckup"></div>
                                 <div class="tt-form-actions">
-                                    <button type="submit" class="btn btn-primary btn-sm">添加报名</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" id="adminRecheck">
+                                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> 重新检查
+                                    </button>
                                 </div>
-                            </form>
-                        </div>
-                    </div>
-
-                    <div class="tt-block">
-                        <div class="tt-block-head">
-                            <h2>报名名单</h2>
-                            <p id="adminStats"></p>
-                        </div>
-                        <div class="tt-admin-toolbar">
-                            <div class="tt-admin-search">
-                                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                                <input type="search" id="adminFilter" placeholder="按姓名 / 班级 / 队伍筛选" autocomplete="off" aria-label="筛选报名">
                             </div>
-                            <div class="tt-admin-switch">
-                                <label for="adminShowWithdrawn">
-                                    <input type="checkbox" id="adminShowWithdrawn"> 显示已移除
-                                </label>
-                            </div>
-                        </div>
-                        <div class="tt-panel glass-card"><div id="adminTable"></div></div>
-                    </div>
-                </div>
 
-                <!-- 队伍 -->
-                <div class="tt-admin-pane" data-admin-pane="teams" hidden>
-                    <div class="tt-block">
-                        <div class="tt-block-head"><h2>队伍</h2><p>改名、锁定、解散都在这里；解散会同时撤下队员的团体报名</p></div>
-                        <div class="tt-admin-toolbar">
-                            <div class="tt-admin-search">
-                                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                                <input type="search" id="adminTeamFilter" placeholder="按队名 / 邀请码筛选" autocomplete="off" aria-label="筛选队伍">
-                            </div>
-                        </div>
-                        <div class="tt-panel glass-card"><div id="adminTeams"></div></div>
-                    </div>
-                </div>
-
-                <!-- 账号与权限 -->
-                <div class="tt-admin-pane" data-admin-pane="accounts" hidden>
-                    <div class="tt-block">
-                        <div class="tt-block-head"><h2>账号与权限</h2><p>管理员可以代报与改名单；撤销后对方刷新页面即生效</p></div>
-                        <div class="tt-admin-toolbar">
-                            <div class="tt-admin-search">
-                                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                                <input type="search" id="adminUserFilter" placeholder="按用户名 / 显示名筛选" autocomplete="off" aria-label="筛选账号">
-                            </div>
-                            <div class="tt-admin-switch">
-                                <label for="adminOnlyAdmins">
-                                    <input type="checkbox" id="adminOnlyAdmins"> 只看管理员
-                                </label>
-                            </div>
-                        </div>
-                        <div class="tt-panel glass-card"><div id="adminUsers"></div></div>
-                    </div>
-
-                    <div class="tt-block">
-                        <div class="tt-block-head"><h2>报名校验强度</h2><p>对外版一人一号；内测版方便一个人开多个号走流程</p></div>
-                        <div class="tt-admin-choice" id="adminAccountMode" role="radiogroup" aria-label="报名校验强度"></div>
-                    </div>
-                </div>
-
-                <!-- 赛季 -->
-                <div class="tt-admin-pane" data-admin-pane="seasons" hidden>
-                    <div class="tt-block">
-                        <div class="tt-block-head"><h2>赛季</h2><p>测试赛季可以随时报名、随时清空；正式赛季封存后只读</p></div>
-                        <div class="tt-panel glass-card"><div id="adminSeasons"></div></div>
-                    </div>
-
-                    <div class="tt-block">
-                        <div class="tt-block-head"><h2>新建 / 修改赛季</h2><p>编号用 4–8 位数字，方便和届次对上；测试赛季请勾上「测试」</p></div>
-                        <div class="tt-form-card tt-form-card-flat">
-                            <form id="adminSeasonForm" novalidate>
-                                <div class="tt-form-grid">
-                                    <div class="tt-form-row"><label for="seasonId">赛季编号</label>
-                                        <input id="seasonId" name="id" required autocomplete="off" placeholder="例如 2028">
-                                    </div>
-                                    <div class="tt-form-row"><label for="seasonName">名称</label>
-                                        <input id="seasonName" name="name" autocomplete="off" placeholder="例如 2028 届校锦标赛">
-                                    </div>
-                                    <div class="tt-form-row"><label for="seasonOpen">报名开始</label>
-                                        <input id="seasonOpen" name="openDate" type="date">
-                                    </div>
-                                    <div class="tt-form-row"><label for="seasonClose">报名截止</label>
-                                        <input id="seasonClose" name="closeDate" type="date">
-                                    </div>
+                            <div class="tt-block">
+                                <div class="tt-block-head"><h2>怎么修</h2><p>只有组委会能操作，选手不需要管</p></div>
+                                <div class="tt-admin-help">
+                                    <p><strong>1. 打开 Supabase 项目的 SQL Editor。</strong></p>
+                                    <p><strong>2. 把仓库里的建表脚本整段粘进去，点 Run。</strong>脚本可以重复执行，不会清掉已有名单。</p>
+                                    <p><strong>3. 回到这一页点「重新检查」。</strong>三项都变绿就说明报名、建队、赛季管理都能正常用了。</p>
+                                    <p class="tt-admin-help-note">如果只有「赛季表」是红的，说明线上还是上一版脚本：报名能继续用，但届次只有一份名单，测试赛季与往届切换会提示「还没开通」。</p>
                                 </div>
-                                <div class="tt-admin-checks">
-                                    <label><input type="checkbox" id="seasonIsOpen" name="isOpen"> 报名开放</label>
-                                    <label><input type="checkbox" id="seasonIsTest" name="isTest"> 测试赛季</label>
-                                    <label><input type="checkbox" id="seasonIsArchived" name="isArchived"> 封存（只读）</label>
-                                </div>
-                                <div class="tt-form-actions"><button type="submit" class="btn btn-primary btn-sm">保存赛季</button></div>
-                            </form>
+                            </div>
                         </div>
                     </div>
                 </div>
