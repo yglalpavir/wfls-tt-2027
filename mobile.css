@@ -15,6 +15,21 @@
     display: none;
 }
 
+/* 抽屉专用的账号入口：桌面端顶栏已有 #navAccount，抽屉里那一份必须藏掉，
+   否则桌面上会出现两个「登录 / 注册」入口。 */
+.nav-item-mobile-account {
+    display: none;
+}
+
+/* 抽屉打开时的滚动锁（iOS 上 overflow:hidden 不生效，改用 fixed + 还原位置） */
+body.nav-locked {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100%;
+    overflow: hidden;
+}
+
 @media (max-width: 768px) {
     /* 给底部栏腾出安全区，避免内容被挡 */
     body { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
@@ -37,6 +52,7 @@
     .dark-mode .mtab-bar { background: var(--bg-lighter); }
 
     .mtab-item {
+        position: relative;
         flex: 1 1 0;
         display: flex;
         flex-direction: column;
@@ -45,18 +61,51 @@
         gap: 3px;
         min-width: 0;
         min-height: 44px;
+        /* 搜索那一项是 <button>，必须显式清掉浏览器默认外观，否则会多出一块灰底 */
+        padding: 0;
+        border: none;
+        background: none;
+        font-family: inherit;
         color: var(--text-muted);
         font-size: 0.66rem;
         font-weight: 600;
         text-decoration: none;
+        cursor: pointer;
         transition: color var(--transition-fast);
+        -webkit-tap-highlight-color: transparent;
     }
-    .mtab-item i { font-size: 1.05rem; line-height: 1; }
+    .mtab-item i { font-size: 1.05rem; line-height: 1; transition: transform var(--transition-fast); }
     .mtab-item.active { color: var(--primary-blue); }
-    .mtab-item.active i { transform: translateY(-1px); }
+    .mtab-item.active i { transform: translateY(-1px) scale(1.08); }
+    /* 选中项上方的一条短指示条：比只换颜色更容易一眼找到自己在哪 */
+    .mtab-item::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 22px;
+        height: 2.5px;
+        border-radius: 0 0 3px 3px;
+        background: var(--primary-blue);
+        transform: translateX(-50%) scaleX(0);
+        opacity: 0;
+        transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .mtab-item.active::before { transform: translateX(-50%) scaleX(1); opacity: 1; }
+    .mtab-item:active i { transform: scale(0.9); }
 
     /* 搜索按钮已进底部栏，隐藏顶栏里的重复入口 */
     .nav-actions .search-toggle { display: none; }
+
+    /* 底部 6 项时每项只剩 65px：把标签字号和图标压一档，仍然 ≥44px 触控高 */
+    .mtab-item { font-size: 0.6rem; gap: 2px; }
+    .mtab-item i { font-size: 1rem; }
+    .mtab-item span {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 }
 
 /* ---------- 首屏：hero 压成「赛况卡」 ---------- */
@@ -188,18 +237,58 @@
 /* ---------- 表单：控件 ≥44px ---------- */
 
 @media (max-width: 768px) {
-    .tt-form-card { padding: 16px 14px; border-radius: var(--radius-md); }
-    .tt-form-row { margin-bottom: 14px; }
+    .tt-form-card {
+        padding: 18px 16px 16px;
+        border-radius: var(--radius-md);
+        /* 手机上让表单卡从页面背景里浮起来一点，边界更清楚 */
+        box-shadow: 0 2px 14px rgba(15, 23, 42, 0.06);
+    }
+    .tt-form-row { margin-bottom: 15px; }
     .tt-form-row input,
     .tt-form-row select {
-        min-height: 46px;
-        font-size: 1rem;
-        padding: 10px 12px;
+        min-height: 48px;
+        font-size: 16px; /* iOS 上 <16px 会在聚焦时自动放大页面 */
+        padding: 11px 13px;
+        border-radius: 12px;
+        transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
     }
-    .tt-form-row label { font-size: 0.78rem; }
-    .tt-form-actions .btn { min-height: 46px; font-size: 0.92rem; }
-    .tt-tab { min-height: 44px; font-size: 0.86rem; }
-    .tt-note-box { font-size: 0.8rem; line-height: 1.75; }
+    .tt-form-row input:focus,
+    .tt-form-row select:focus {
+        border-color: var(--primary-blue);
+        box-shadow: 0 0 0 3px var(--primary-pale);
+    }
+    .tt-form-row label { font-size: 0.8rem; margin-bottom: 7px; }
+    .tt-form-hint { font-size: 0.74rem; line-height: 1.6; }
+    .tt-form-actions { margin-top: 18px; }
+    /* 提交按钮占满一行，拇指好按 */
+    .tt-form-actions .btn { min-height: 48px; font-size: 0.95rem; border-radius: 12px; }
+    .tt-form-actions .btn-primary { flex: 1 1 100%; }
+    .tt-tab {
+        min-height: 46px;
+        font-size: 0.9rem;
+        border-radius: 10px 10px 0 0;
+        transition: color var(--transition-fast), background-color var(--transition-fast);
+    }
+    .tt-tab.active { background: var(--primary-pale); }
+    .tt-note-box { font-size: 0.82rem; line-height: 1.78; }
+    .tt-form-msg { font-size: 0.84rem; }
+
+    /* 错误提示在手机上是浮层式的，别把下面的内容顶走 */
+    .tt-form-msg.is-error,
+    .tt-form-msg.is-ok {
+        display: block;
+        margin-top: 12px;
+        padding: 9px 12px;
+        border-radius: 10px;
+        animation: tt-msg-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tt-form-msg.is-error { background: rgba(255, 77, 79, 0.1); }
+    .tt-form-msg.is-ok { background: rgba(82, 196, 26, 0.12); }
+}
+
+@keyframes tt-msg-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 /* ---------- 页内锚点导航：横向滚动的胶囊 ---------- */
@@ -250,9 +339,26 @@
 
 @media (max-width: 768px) {
     .navbar { height: 58px; }
-    .nav-container { height: 58px; }
-    .nav-actions { gap: 6px; }
+    .nav-container {
+        height: 58px;
+        padding: 0 12px;
+        /* 手机上从「两端对齐」改成「从左排」：logo 占位、其余靠右，
+           这样账号按钮与汉堡谁也不会压到谁（原先 space-between + margin-left:auto
+           会把两者挤到同一条右边线上，390px 下直接重叠 42px）。 */
+        justify-content: flex-start;
+        gap: 8px;
+    }
+    .nav-logo { flex: 0 0 auto; margin-right: auto; }
 
+    .nav-actions {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin: 0;
+        gap: 6px;
+    }
+
+    /* 顶栏只放得下：logo · 主题 · 账号 · 汉堡。
+       搜索已经在底部标签栏，这里隐藏。 */
     .theme-toggle,
     .lang-toggle,
     .search-toggle {
@@ -262,21 +368,48 @@
         font-size: 1rem;
     }
     .hamburger {
+        flex: 0 0 auto;
         width: 44px;
         height: 44px;
         justify-content: center;
         align-items: center;
         padding: 0;
+        margin: 0;
     }
     .hamburger .bar { width: 20px; }
 
-    /* 顶栏的「登录 / 注册」在手机上改为图标质感按钮 */
+    /* 账号按钮：图标 + 可省略的文案，最小宽度保证不被压成一条线 */
     .nav-account {
+        flex: 0 1 auto;
+        min-width: 44px;
+        max-width: none;
         min-height: 40px;
-        padding: 0 14px;
-        font-size: 0.8rem;
+        padding: 0 10px;
+        gap: 6px;
+        font-size: 0.78rem;
+        overflow: hidden;
     }
+    .nav-account .nav-account-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .nav-account i { font-size: 0.92rem; flex: 0 0 auto; }
+
     .nav-logo { min-height: 44px; display: flex; align-items: center; }
+
+    /* style.css 在 ≤480px 把 .logo-text 整块 display:none，手机上顶栏只剩一个
+       没有文字的球拍图标，看不出这是什么站。这里恢复成短品牌名，并允许省略。 */
+    .nav-logo .logo-text {
+        display: inline-block;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.92rem;
+        letter-spacing: 0.2px;
+    }
+    .nav-logo { min-width: 0; }
 
     /* 搜索面板的清除 / 关闭按钮 */
     .search-clear,
@@ -290,6 +423,51 @@
         justify-content: center;
     }
     .search-input-wrapper { min-height: 48px; }
+}
+
+/* 超窄屏（≤380px）：顶栏只留图标，文字交给抽屉与底部栏 */
+@media (max-width: 380px) {
+    .nav-account { min-width: 44px; padding: 0; justify-content: center; }
+    .nav-account .nav-account-text { display: none; }
+}
+
+/* ---------- 抽屉导航（补样式：账号项与遮罩浓度） ---------- */
+
+@media (max-width: 768px) {
+    /* 遮罩别把底下的页面压成一片黑，半透明即可 */
+    .nav-backdrop.active { background: rgba(15, 23, 42, 0.42); }
+
+    /* 抽屉本身要避开底部标签栏，否则最后一项会被标签栏盖住 */
+    .nav-menu {
+        padding-bottom: calc(78px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* 抽屉里的账号项：和上面的导航链接拉开距离，做成一块独立入口 */
+    .nav-item-mobile-account {
+        display: list-item;
+        margin-top: auto;
+        padding-top: 14px;
+        border-top: 1px solid var(--border-color);
+    }
+    .nav-item-mobile-account .nav-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: var(--primary-pale);
+        color: var(--primary-blue);
+        font-weight: 600;
+    }
+    .nav-item-mobile-account .nav-link.is-signed-in {
+        background: var(--primary-blue);
+        color: #fff;
+    }
+    .nav-item-mobile-account .nav-link i { font-size: 0.95rem; }
+    .nav-item-mobile-account .nav-account-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* ---------- 剩余小目标：统一到 44px ---------- */
 
@@ -310,8 +488,12 @@
         width: 44px; height: 44px; min-width: 44px; min-height: 44px;
     }
     /* 主题切换：按钮在 .nav-actions（flex）里会被当作可收缩项压窄，
-       必须显式禁止收缩，否则 width 生效了也会被挤到 ~30px。 */
-    .nav-actions > * { flex: 0 0 auto; }
+       必须显式禁止收缩，否则 width 生效了也会被挤到 ~30px。
+       注意只钉住图标按钮：账号按钮必须允许收缩，否则它会把整个
+       .nav-actions 撑到汉堡下面（390px 下实测重叠 41px）。 */
+    .nav-actions > .theme-toggle,
+    .nav-actions > .lang-toggle,
+    .nav-actions > .search-toggle { flex: 0 0 auto; }
     .theme-toggle { width: 44px; height: 44px; }
     .theme-ico-stack { width: 100%; height: 100%; }
 }
@@ -412,4 +594,52 @@
         font-size: 0.74rem;
         color: var(--text-muted);
     }
+    /* 行轻点反馈：手机上没有 hover，用按下态确认「点到了」 */
+    .tt-entrants-table.tt-table tr:active { background: var(--primary-pale); }
+}
+
+/* ---------- 进入动效（尊重系统「减少动态效果」） ---------- */
+
+@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+    /* 页面首屏的 hero 内容：轻上浮，150ms 内结束，不做长镜头 */
+    @keyframes tt-rise {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .page-hero-content,
+    .hero-content {
+        animation: tt-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .hero-cta, .tt-hero-bar {
+        animation: tt-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: 0.06s;
+    }
+    /* 卡片按下时的轻微回弹，替代 hover 带来的「这能点」暗示 */
+    .tt-team-card:active,
+    .tt-committee-card:active,
+    .tt-panel:active,
+    .tt-news-link:active { transform: scale(0.995); }
+    .tt-team-card,
+    .tt-committee-card,
+    .tt-news-link {
+        transition: transform 0.14s ease;
+    }
+    /* 列表行逐条淡入：只给前 10 行，避免长列表出现「排队出现」的拖沓感 */
+    @keyframes tt-row-in {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .tt-result-row, .tt-fixture-row, .tt-day-group {
+        animation: tt-row-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .tt-result-row:nth-child(2) { animation-delay: 0.03s; }
+    .tt-result-row:nth-child(3) { animation-delay: 0.06s; }
+    .tt-result-row:nth-child(4) { animation-delay: 0.09s; }
+    .tt-result-row:nth-child(5) { animation-delay: 0.12s; }
+}
+
+/* 底部标签栏切页时的选中条动画已在上方定义；这里保证减弱动效时无位移 */
+@media (prefers-reduced-motion: reduce) {
+    .mtab-item i,
+    .mtab-item::before { transition: none; }
 }

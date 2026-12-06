@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "exportedAt": null,
+  "note": "测试赛季报名名单。线上报名在 Supabase 的 test 赛季里，导出后用 tools/export_entries.py --season test 覆盖本文件；这里的条目只用于验证页面与生成器，不参与正式赛事。",
+  "entries": [
+    {
+      "regId": "t001",
+      "realName": "测试选手甲",
+      "grade": "高一",
+      "className": "高一1班",
+      "event": "singles",
+      "seed": 1,
+      "source": "test"
+    },
+    {
+      "regId": "t002",
+      "realName": "测试选手乙",
+      "grade": "高二",
+      "className": "高二2班",
+      "event": "singles",
+      "seed": 2,
+      "source": "test"
+    },
+    {
+      "regId": "t003",
+      "realName": "测试选手丙",
+      "grade": "高三",
+      "className": "高三3班",
+      "event": "singles",
+      "seed": 3,
+      "source": "test"
+    },
+    {
+      "regId": "t101",
+      "realName": "测试甲",
+      "grade": "高一",
+      "className": "高一1班",
+      "event": "team",
+      "teamId": "tt1",
+      "teamName": "测试一队",
+      "source": "test"
+    },
+    {
+      "regId": "t102",
+      "realName": "测试乙",
+      "grade": "高一",
+      "className": "高一1班",
+      "event": "team",
+      "teamId": "tt1",
+      "teamName": "测试一队",
+      "source": "test"
+    },
+    {
+      "regId": "t103",
+      "realName": "测试丙",
+      "grade": "高一",
+      "className": "高一1班",
+      "event": "team",
+      "teamId": "tt1",
+      "teamName": "测试一队",
+      "source": "test"
+    }
+  ]
+}

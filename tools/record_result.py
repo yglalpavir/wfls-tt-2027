@@ -1,13 +1,15 @@
-"""比赛日录入工具：把一场比赛的结果写入 data/results.json，并自动重建派生数据。
+"""比赛日录入工具：把一场比赛的结果写入 data/<赛季>/results.json，并自动重建派生数据。
 
 用法（三个位置参数都必填）：
     python tools/record_result.py <场次号> <胜者> <比分>
     python tools/record_result.py m005 任峻贤 3-0 --games 11-6,11-4,11-8
     python tools/record_result.py m031 高三三班一队 3-1 --games 11-7,9-11,11-6,11-8 --walkover
+    python tools/record_result.py m005 任峻贤 3-0 --games 11-6,11-4,11-8 --season 2026
 
 说明：
   * 比分写成「胜-负」（胜者视角）。总局分与逐局胜负必须一致，否则拒绝写入。
   * --walkover 表示弃权：只记总局分，不写局分。
+  * --season 指定届次，默认 2027；写哪个赛季的 results.json 就重建哪个赛季的派生数据。
   * 写入成功后自动运行 build_derived.py 与 validate.py；任一步失败即回滚，磁盘保持原样。
   * 结果只是本机改动，报送方式仍是提交到仓库（组委会统一推送）。
 """
@@ -54,7 +56,12 @@ def main():
     ap.add_argument("--games", default="", help="逐局比分，胜者视角，逗号分隔，例如 11-6,9-11,11-6")
     ap.add_argument("--walkover", action="store_true", help="弃权/退赛：只记总局分，不写局分")
     ap.add_argument("--note", default="", help="备注（可选）")
+    ap.add_argument("--season", default=os.environ.get("TT_SEASON", "2027"),
+                    help="赛季目录，如 2026 / 2027 / test")
     args = ap.parse_args()
+
+    global DATA
+    DATA = os.path.join(ROOT, "data", args.season)
 
     schedule = read("schedule.json")
     matches = schedule.get("matches") or []
@@ -111,17 +118,18 @@ def main():
     results["results"] = rows
     write_atomic("results.json", results)
 
-    for script, sargs in (("build_derived.py", ()), ("validate.py", ())):
+    for script, sargs in (("build_derived.py", ("--season", args.season)),
+                          ("validate.py", ("--season", args.season))):
         code, out = run(script, *sargs)
         print(out.rstrip())
         if code != 0:
             write_atomic("results.json", {**results, "results": [r for r in rows if r is not record]})
-            run("build_derived.py")
+            run("build_derived.py", "--season", args.season)
             print("[ROLLBACK] %s 未通过，结果已回滚" % script)
             return 1
 
     print("[OK] 已记录：%s %s 胜 %s（%s）" % (args.schedule_id, args.winner, loser, args.score))
-    print("     记得把 data/ 下的改动提交回仓库，线上才会更新。")
+    print("     记得把 data/%s/ 下的改动提交回仓库，线上才会更新。" % args.season)
     return 0
 
 

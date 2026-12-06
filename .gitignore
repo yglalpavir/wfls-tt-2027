@@ -33,3 +33,5 @@ node_modules/
 # 生成器与校验器（build_derived / sync_content / validate / generate_meta /
 # record_result / export_entries / test_*）是仓库的一部分；下面这些 _ 前缀的不是。
 tools/_*
+# 控制台的本地假账号页面（配 tools 里的 mock 账号层做交互冒烟测试）
+_*.html

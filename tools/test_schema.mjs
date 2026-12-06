@@ -1,5 +1,5 @@
 // 用真实 Postgres（PGlite / WASM）跑 supabase/schema.sql，并模拟 RLS 下的账号流程
-// 用法：node tools/_test_schema.mjs
+// 用法：node tools/test_schema.mjs
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 
@@ -55,6 +55,16 @@ if (!schemaOk) {
     process.exit(1);
 }
 
+// 重复执行必须是安全的（组委会在 SQL Editor 里重跑一次不会炸）
+let rerunOk = true, rerunErr = '';
+try {
+    await db.exec(sql);
+} catch (e) {
+    rerunOk = false;
+    rerunErr = String(e.message || e).split('\n').slice(0, 3).join(' | ');
+}
+ok('schema.sql 重复执行安全（幂等）', rerunOk, rerunErr);
+
 // ---------- 3. 注册触发器 ----------
 console.log('\n[3] 注册触发器：auth.users 插入 → profiles 自动建档');
 const users = {
@@ -106,6 +116,7 @@ console.log('\n[5] 报名主流程（enroll_singles）');
 await asUser(users.alice);
 let r = await db.query(`select public.enroll_singles('爱丽丝','高二','高二1班') as r`);
 ok('alice 单打报名成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('报名落在当前赛季（2027）', r.rows[0].r.season === '2027', JSON.stringify(r.rows[0].r));
 
 r = await db.query(`select public.enroll_singles('爱丽丝','高二','高二1班') as r`);
 ok('重复报名被拒（already_enrolled）', r.rows[0].r.code === 'already_enrolled', JSON.stringify(r.rows[0].r));
@@ -116,6 +127,12 @@ ok('对外版同名同班被拒（duplicate_name）', r.rows[0].r.code === 'dupl
 
 r = await db.query(`select public.enroll_singles('鲍勃','高二','高二2班') as r`);
 ok('bob 报名成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+
+// 显式传赛季：一个人可以同时报测试赛季，互不影响
+r = await db.query(`select public.enroll_singles('爱丽丝','高二','高二1班', null, '2099') as r`);
+ok('显式赛季报名成功（2099 测试赛季）', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+r = await db.query(`select public.enroll_singles('爱丽丝','高二','高二1班', null, '2099') as r`);
+ok('同一赛季内仍视为重复报名', r.rows[0].r.code === 'already_enrolled', JSON.stringify(r.rows[0].r));
 
 await asRoot();
 
@@ -142,11 +159,15 @@ for (const [name, uid, real] of [['bob', users.bob, '鲍勃'], ['carol', users.c
     ok(name + ' 入队', c.rows[0].r.ok === true, JSON.stringify(c.rows[0].r));
 }
 
-// 第 5 人应当被拒
+// 别的赛季用同一个邀请码进不来
 await asRoot();
 await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1,$2,$3::jsonb)`,
     ['66666666-6666-6666-6666-666666666666', 'eve@players.wfls-tt-2027.invalid', JSON.stringify({ username: 'eve', display_name: '夏娃' })]);
 await asUser('66666666-6666-6666-6666-666666666666');
+r = await db.query(`select public.join_team($1, '2099') as r`, [team.invite_code]);
+ok('邀请码跨赛季不可用（team_not_found）', r.rows[0].r.code === 'team_not_found', JSON.stringify(r.rows[0].r));
+
+// 第 5 人应当被拒
 r = await db.query(`select public.join_team($1) as r`, [team.invite_code]);
 ok('第 5 人被拒（team_full）', r.rows[0].r.code === 'team_full', JSON.stringify(r.rows[0].r));
 
@@ -171,6 +192,8 @@ r = await db.query(`select public.am_i_admin() as r`);
 ok('admin 被识别为管理员', r.rows[0].r.is_admin === true, JSON.stringify(r.rows[0].r));
 r = await db.query(`select public.committee_add_entry('singles','代报名','高一','高一3班') as r`);
 ok('管理员代报成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+r = await db.query(`select public.committee_add_entry('bogus','代报名二','高一','高一3班') as r`);
+ok('非法项目被拒（bad_event）', r.rows[0].r.code === 'bad_event', JSON.stringify(r.rows[0].r));
 
 await asUser(users.bob);
 r = await db.query(`select public.committee_add_entry('singles','别人','高一','高一4班') as r`);
@@ -188,6 +211,21 @@ try {
     escalated = false;
 }
 ok('普通账号不能把自己改成管理员', !escalated);
+
+let rpcEscalated = false;
+try {
+    await asUser(users.bob);
+    const res = await db.query(`select public.admin_set_admin($1, true) as r`, [users.bob]);
+    ok('普通账号调 admin_set_admin 被拒（not_admin）', res.rows[0].r.code === 'not_admin', JSON.stringify(res.rows[0].r));
+    const chk = await db.query(`select is_admin from public.profiles where id=$1`, [users.bob]);
+    rpcEscalated = chk.rows[0].is_admin === true;
+} catch (e) {
+    rpcEscalated = false;
+}
+ok('普通账号无法通过 admin_set_admin 提权', !rpcEscalated);
+
+const listBlocked = await db.query(`select public.admin_list_users() as r`);
+ok('普通账号读不到账号列表', listBlocked.rows[0].r.code === 'not_admin', JSON.stringify(listBlocked.rows[0].r));
 await asRoot();
 
 // ---------- 9. 只读可见性 ----------
@@ -197,6 +235,14 @@ let vis = await db.query(`select count(*)::int as n from public.entries where st
 ok('anon 能读报名表', vis.rows[0].n > 0, 'n=' + vis.rows[0].n);
 let teamsVis = await db.query(`select count(*)::int as n from public.teams`);
 ok('anon 能读队伍列表', teamsVis.rows[0].n > 0, 'n=' + teamsVis.rows[0].n);
+let seasonVis = await db.query(`select count(*)::int as n from public.seasons`);
+ok('anon 能读赛季表', seasonVis.rows[0].n > 0, 'n=' + seasonVis.rows[0].n);
+let seasonWrite = false;
+try {
+    await db.exec(`insert into public.seasons(id, name) values ('1', 'x')`);
+    seasonWrite = true;
+} catch (e) { seasonWrite = false; }
+ok('anon 不能写赛季表', !seasonWrite);
 await asRoot();
 
 // ---------- 10. beta 模式（一人多号） ----------
@@ -207,6 +253,106 @@ r = await db.query(`select public.enroll_singles('爱丽丝','高二','高二1�
 ok('beta 模式下同名同班放行', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
 await asRoot();
 await db.exec(`update public.config set value = '"public"'::jsonb where key = 'account_mode'`);
+
+// ---------- 11. 赛季管理 ----------
+console.log('\n[11] 赛季管理（控制台建测试赛季 / 封存 / 清空）');
+await asUser(users.admin);
+r = await db.query(`select public.admin_upsert_season('2099','测试赛季','2026-01-01','2026-12-31',true,true,false,'自动化测试用') as r`);
+ok('管理员新建测试赛季', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_upsert_season('20','短 id') as r`);
+ok('非法赛季 id 被拒（bad_season）', r.rows[0].r.code === 'bad_season', JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_upsert_season('2098','窗口错乱','2026-05-01','2026-01-01',true,true,false) as r`);
+ok('报名窗口倒置被拒（bad_window）', r.rows[0].r.code === 'bad_window', JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_upsert_season('2097','空窗口', null, null, true, true, false) as r`);
+ok('不填日期也能建赛季', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+await db.query(`select public.admin_clear_season('2097')`);
+
+r = await db.query(`select public.admin_list_seasons() as r`);
+const seasonRows = r.rows[0].r.seasons || [];
+const testSeason = seasonRows.find(x => x.id === '2099');
+ok('赛季列表含 2099 与统计', !!testSeason && typeof testSeason.entries === 'number', JSON.stringify(testSeason));
+ok('2099 被标记为测试赛季', !!testSeason && testSeason.is_test === true);
+
+r = await db.query(`select public.admin_set_active_season('2099') as r`);
+ok('切换当前赛季成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('active_season 已更新', (await db.query(`select public.active_season() as s`)).rows[0].s === '2099');
+
+r = await db.query(`select public.admin_set_active_season('0000') as r`);
+ok('切到不存在的赛季被拒（bad_season）', r.rows[0].r.code === 'bad_season', JSON.stringify(r.rows[0].r));
+await db.query(`select public.admin_set_active_season('2027')`);
+
+// 封存后只读
+await db.query(`select public.admin_upsert_season('2099','测试赛季','2026-01-01','2026-12-31',true,true,true,'已封存')`);
+await asUser(users.alice);
+r = await db.query(`select public.enroll_singles('爱丽丝','高二','高二1班', null, '2099') as r`);
+ok('封存赛季不能再报名（season_closed）', r.rows[0].r.code === 'season_closed', JSON.stringify(r.rows[0].r));
+
+// 关掉报名窗口
+await asUser(users.admin);
+await db.query(`select public.admin_upsert_season('2099','测试赛季','2026-01-01','2026-12-31',false,true,false,'窗口关闭')`);
+await asUser(users.alice);
+r = await db.query(`select public.enroll_singles('爱丽丝','高二','高二1班', null, '2099') as r`);
+ok('报名窗口关闭时不能报名（enroll_closed）', r.rows[0].r.code === 'enroll_closed', JSON.stringify(r.rows[0].r));
+
+// 清空只对测试赛季开放
+await asUser(users.admin);
+const before = (await db.query(`select count(*)::int as n from public.entries where season='2099'`)).rows[0].n;
+r = await db.query(`select public.admin_clear_season('2099') as r`);
+ok('清空测试赛季成功', r.rows[0].r.ok === true && r.rows[0].r.entries === before, JSON.stringify(r.rows[0].r));
+ok('清空后 2099 没有报名', (await db.query(`select count(*)::int as n from public.entries where season='2099'`)).rows[0].n === 0);
+
+r = await db.query(`select public.admin_clear_season('2027') as r`);
+ok('拒绝清空正式赛季（not_test_season）', r.rows[0].r.code === 'not_test_season', JSON.stringify(r.rows[0].r));
+ok('正式赛季报名仍在', (await db.query(`select count(*)::int as n from public.entries where season='2027'`)).rows[0].n > 0);
+
+// ---------- 12. 管理员账号维护 ----------
+console.log('\n[12] 管理员账号维护（admin_set_admin）');
+r = await db.query(`select public.admin_set_admin($1, true) as r`, [users.bob]);
+ok('把 bob 设为管理员', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('bob 现在确实是管理员', (await db.query(`select is_admin from public.profiles where id=$1`, [users.bob])).rows[0].is_admin === true);
+
+r = await db.query(`select public.admin_set_admin($1, false) as r`, [users.admin]);
+ok('不能按掉自己（self_demote）', r.rows[0].r.code === 'self_demote', JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_set_admin($1, false) as r`, [users.bob]);
+ok('撤销 bob 的管理员成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_list_users() as r`);
+const adminUsers = r.rows[0].r.users || [];
+ok('账号列表可用且只有 admin 是管理员',
+    adminUsers.length === 6 && adminUsers.filter(u => u.is_admin).length === 1, 'n=' + adminUsers.length);
+
+// ---------- 13. 报名更正 / 恢复 / 队伍维护 ----------
+console.log('\n[13] 名单更正与队伍维护');
+const singled = await db.query(`select id from public.entries where user_id=$1 and event='singles' and season='2027' and status='confirmed'`, [users.alice]);
+r = await db.query(`select public.committee_update_entry($1,'爱丽丝','高二','高二2班') as r`, [singled.rows[0].id]);
+ok('管理员更正班级', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('更正已落库', (await db.query(`select class_name from public.entries where id=$1`, [singled.rows[0].id])).rows[0].class_name === '高二2班');
+
+r = await db.query(`select public.committee_withdraw($1) as r`, [singled.rows[0].id]);
+ok('管理员移除报名', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+r = await db.query(`select public.committee_restore_entry($1) as r`, [singled.rows[0].id]);
+ok('管理员恢复报名', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('恢复后状态回到 confirmed', (await db.query(`select status from public.entries where id=$1`, [singled.rows[0].id])).rows[0].status === 'confirmed');
+
+r = await db.query(`select public.committee_update_team($1, '高二1班一队改名') as r`, [team.team_id]);
+ok('管理员给队伍改名', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_set_account_mode('beta') as r`);
+ok('管理员切换内测模式', r.rows[0].r.ok === true && (await db.query(`select public.account_mode() as m`)).rows[0].m === 'beta');
+r = await db.query(`select public.admin_set_account_mode('nope') as r`);
+ok('非法模式被拒（bad_mode）', r.rows[0].r.code === 'bad_mode', JSON.stringify(r.rows[0].r));
+await db.query(`select public.admin_set_account_mode('public')`);
+
+r = await db.query(`select public.committee_update_team($1, null, 'dissolved') as r`, [team.team_id]);
+ok('管理员解散队伍', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('解散后队伍成员被撤回',
+    (await db.query(`select count(*)::int as n from public.entries where team_id=$1 and status='confirmed'`, [team.team_id])).rows[0].n === 0);
+
+await asRoot();
 
 console.log('\n' + (fails ? red(fails + ' 项失败') : green('全部通过')));
 await db.close();

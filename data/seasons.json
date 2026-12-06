@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "note": "赛季清单：前端的届次切换按这份文件渲染。数据库 public.seasons 才是报名开关的真源，两边要各加一条。",
+  "default": "2027",
+  "seasons": [
+    { "id": "2027", "label": "2027 届", "badge": "进行中", "state": "active" },
+    { "id": "2026", "label": "2026 届", "badge": "归档", "state": "archive" },
+    { "id": "test", "label": "测试赛季", "badge": "联调", "state": "test" }
+  ]
+}

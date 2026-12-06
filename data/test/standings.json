@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "generatedFrom": "data/schedule.json + data/results.json",
+  "groups": [],
+  "team": {
+    "name": "团体",
+    "complete": false,
+    "rows": []
+  }
+}

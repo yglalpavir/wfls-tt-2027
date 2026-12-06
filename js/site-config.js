@@ -15,6 +15,10 @@ window.SITE_CONFIG = {
     // 社团积分主站（用于「从社团名册选择我」与选手页跳转）
     CLUB_SITE: 'https://yglalpavir.github.io/wfls-tt-club',
 
+    // 组委会控制台入口文件名（只影响「管理台」链接指向，不控制访问权限；
+    // 权限永远由数据库里的 is_admin 决定）
+    ADMIN_PATH: 'admin.html',
+
     // 社团 QQ 群号（报名兜底通道展示用）
     QQ_GROUP: '760 667 083',
 

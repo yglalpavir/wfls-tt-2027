@@ -715,13 +715,20 @@ function ttApplyCopy() {
         const el = document.querySelector(sel);
         if (el && text) el.textContent = text;
     };
-    // 首届信息（年份、届次）跟随所选赛季，避免回看 2026 时标题还写 2027
-    const edition = t.edition || ttCurrentSeason();
+    // 届次信息跟随所选赛季，避免回看 2026 时标题还写 2027；
+    // 测试赛季用 editionLabel / heroTitle 覆盖，不会拼出「TEST 年校锦标赛」这种半截话。
+    const seasonLabel = (typeof ttSeasonLabel === 'function') ? ttSeasonLabel(ttCurrentSeason()) : ttCurrentSeason();
+    const edition = t.editionLabel || t.edition || seasonLabel;
     set('[data-copy="hero-kicker"]', 'WFLS Table Tennis · ' + edition);
+    const heroTitle = t.heroTitle ||
+        (t.edition ? String(t.edition) + ' 年校乒乓球锦标赛' : '');
     const h1 = document.querySelector('.hero-title');
-    if (h1 && t.edition) {
-        h1.innerHTML = '武汉外国语学校<br><span class="hero-title-accent">' +
-            escapeHtml(String(t.edition)) + ' 年校乒乓球锦标赛</span>';
+    if (h1 && heroTitle) {
+        h1.innerHTML = '武汉外国语学校<br><span class="hero-title-accent">' + escapeHtml(heroTitle) + '</span>';
+    }
+    // 页脚 / 导航上的品牌年份也跟着换，否则回看 2026 时页脚还写 2027
+    if (t.edition) {
+        document.querySelectorAll('[data-brand-year]').forEach(el => { el.textContent = String(t.edition); });
     }
     set('[data-copy="results-desc"]', c.resultsDesc);
     set('[data-copy="stage-title"]', c.stageTitle);
@@ -731,6 +738,7 @@ function ttApplyCopy() {
     set('[data-copy="news-title"]', c.newsTitle);
     set('[data-copy="news-desc"]', c.newsDesc);
     set('[data-copy="hero-slogan"]', c.heroSlogan);
+    if (t.name) document.title = t.name + ' | WFLS Table Tennis';
 }
 
 /* ---------------- 自动挂载 ---------------- */

@@ -91,7 +91,12 @@ def build_payload(entries, teams):
 def main():
     ap = argparse.ArgumentParser(description="导出报名名单")
     ap.add_argument("--check", action="store_true", help="只比较，不写盘")
+    ap.add_argument("--season", default=os.environ.get("TT_SEASON", "2027"),
+                    help="赛季目录，如 2026 / 2027 / test")
     args = ap.parse_args()
+
+    global DATA
+    DATA = os.path.join(ROOT, "data", args.season)
 
     env = {**load_env(), **os.environ}
     url = env.get("SUPABASE_URL")
@@ -100,9 +105,11 @@ def main():
         print("[FAIL] 缺少 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY（写在仓库根目录的 .env 里，不会入库）")
         return 1
 
+    # 只导出所选赛季：报名的赛季列决定归属，导出别的届不会串数据
     try:
-        entries = fetch(url, key, "entries", "status=eq.confirmed&select=*&order=created_at.asc")
-        teams = fetch(url, key, "teams", "status=neq.dissolved&select=id,name")
+        entries = fetch(url, key, "entries",
+                        "season=eq.%s&status=eq.confirmed&select=*&order=created_at.asc" % args.season)
+        teams = fetch(url, key, "teams", "season=eq.%s&status=neq.dissolved&select=id,name" % args.season)
     except urllib.error.HTTPError as exc:
         print("[FAIL] 读取失败（HTTP %s），请检查 key 与项目地址" % exc.code)
         return 1
@@ -113,6 +120,7 @@ def main():
     payload = build_payload(entries, teams)
     text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     path = os.path.join(DATA, "entrants.json")
+    rel = "data/%s/entrants.json" % args.season
 
     if args.check:
         current = ""
@@ -120,16 +128,18 @@ def main():
             with open(path, "r", encoding="utf-8") as fh:
                 current = fh.read()
         if current != text:
-            print("[DIFF] 线上名单与 data/entrants.json 不一致（%d 条线上 / %d 条本地）"
-                  % (len(entries), len(json.loads(current or '{"entries":[]}')["entries"])))
+            print("[DIFF] 线上名单与 %s 不一致（%d 条线上 / %d 条本地）"
+                  % (rel, len(entries), len(json.loads(current or '{"entries":[]}')["entries"])))
             return 1
-        print("[OK] 线上名单与本地一致（%d 条）" % len(entries))
+        print("[OK] 线上名单与本地一致（%s，%d 条）" % (rel, len(entries)))
         return 0
 
+    os.makedirs(DATA, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
-    print("[WRITE] data/entrants.json（%d 条）" % len(entries))
-    print("       接着运行 python tools/build_derived.py && python tools/validate.py")
+    print("[WRITE] %s（%d 条）" % (rel, len(entries)))
+    print("       接着运行 python tools/build_derived.py --season %s && python tools/validate.py --season %s"
+          % (args.season, args.season))
     return 0
 
 

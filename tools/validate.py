@@ -86,7 +86,8 @@ def check_tournament(t):
             fail("tournament.json 的 enroll.%s 不是 YYYY-MM-DD: %s" % (key, v))
     if (enroll.get("open") or "") > (enroll.get("close") or ""):
         fail("报名开始日不能晚于截止日")
-    if (enroll.get("close") or "") > (t.get("startDate") or ""):
+    # 测试赛季的意义就是「随时能报」，报名窗口允许压过比赛日期
+    if not t.get("test") and (enroll.get("close") or "") > (t.get("startDate") or ""):
         fail("报名截止日不能晚于比赛开始日")
 
 
@@ -371,6 +372,9 @@ def check_sitemap():
 
 NOINDEX_PAGES = ["admin.html", "404.html"]
 
+# 维护页允许出现在共享模板里的前提：入口默认 hidden，只有管理员账号在运行期才会被放出来
+GUARDED_TEMPLATE_MARKERS = ('data-admin-only',)
+
 
 def check_html_pages():
     """公开页与维护页的基本约束：维护页必须 noindex，且不得出现在导航/页脚模板里。"""
@@ -379,7 +383,14 @@ def check_html_pages():
         with open(part, "r", encoding="utf-8") as fh:
             shared = fh.read()
         for page in NOINDEX_PAGES:
-            if page in shared:
+            if page not in shared:
+                continue
+            # 控制台入口写在导航里（仅管理员可见）是允许的；除此之外出现就是泄漏
+            guarded = all(marker in shared for marker in GUARDED_TEMPLATE_MARKERS)
+            lines = [ln for ln in shared.splitlines() if page in ln]
+            if not guarded or any(
+                all(marker not in ln for marker in GUARDED_TEMPLATE_MARKERS) for ln in lines
+            ):
                 fail("js/shared-partials.js 不应把 %s 放进导航/页脚" % page)
     for page in NOINDEX_PAGES:
         path = os.path.join(ROOT, page)
@@ -394,6 +405,55 @@ def check_html_pages():
         path = os.path.join(ROOT, page)
         if not os.path.exists(path):
             fail("缺少页面 %s" % page)
+
+
+def check_seasons_index(season):
+    """data/seasons.json 是前端的届次清单，data/<id>/ 是每一届的数据。
+
+    两边必须对得上：清单里有的届必须有数据目录，数据目录也必须出现在清单里，
+    否则 CI 会漏检某一届（或者前端切过去是空白）。"""
+    path = os.path.join(ROOT, "data", "seasons.json")
+    if not os.path.exists(path):
+        fail("缺少 data/seasons.json（前端届次切换按它渲染）")
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except Exception as exc:  # noqa: BLE001
+        fail("data/seasons.json 不是合法 JSON: %s" % exc)
+        return
+
+    rows = payload.get("seasons") if isinstance(payload, dict) else payload
+    if not isinstance(rows, list) or not rows:
+        fail("data/seasons.json 里没有任何届次")
+        return
+
+    ids = []
+    for row in rows:
+        sid = str((row or {}).get("id") or "").strip()
+        if not re.match(r"^[A-Za-z0-9][A-Za-z0-9_-]{1,15}$", sid):
+            fail("data/seasons.json 里的届次编号非法: %r" % sid)
+            continue
+        if sid in ids:
+            fail("data/seasons.json 里的届次编号重复: %s" % sid)
+        ids.append(sid)
+        if not os.path.isdir(os.path.join(ROOT, "data", sid)):
+            fail("data/seasons.json 列出了 %s，但缺少 data/%s/ 目录" % (sid, sid))
+
+    dirs = sorted(
+        d for d in os.listdir(os.path.join(ROOT, "data"))
+        if os.path.isdir(os.path.join(ROOT, "data", d)) and d != "news"
+        and re.match(r"^[A-Za-z0-9][A-Za-z0-9_-]{1,15}$", d)
+    )
+    missing = [d for d in dirs if d not in ids]
+    if missing:
+        fail("这些赛季目录不在 data/seasons.json 里，CI 不会检查它们: " + ", ".join(missing))
+
+    if season and season not in ids:
+        fail("--season %s 不在 data/seasons.json 里" % season)
+    default = payload.get("default") if isinstance(payload, dict) else None
+    if default and default not in ids:
+        fail("data/seasons.json 的 default（%s）不在届次列表里" % default)
 
 
 def main():
@@ -418,6 +478,7 @@ def main():
     check_committee(committee)
     check_sitemap()
     check_html_pages()
+    check_seasons_index(season)
 
     for w in WARNS:
         print("  [WARN] " + w)

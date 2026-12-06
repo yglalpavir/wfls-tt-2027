@@ -12,7 +12,7 @@
         '    <div class="nav-container">',
         '        <a href="index.html" class="nav-logo">',
         '            <span class="logo-icon"><i class="fa-solid fa-table-tennis-paddle-ball"></i></span>',
-        '            <span class="logo-text">WFLS TT 2027</span>',
+        '            <span class="logo-text">WFLS TT <span data-brand-year>2027</span></span>',
         '        </a>',
         '        <ul class="nav-menu" id="navMenu">',
         '            <li class="nav-item"><a href="index.html" class="nav-link">首页</a></li>',
@@ -21,10 +21,11 @@
         '            <li class="nav-item"><a href="committee.html" class="nav-link">赛事组委会</a></li>',
         '            <li class="nav-item"><a href="news.html" class="nav-link">资讯</a></li>',
         '            <li class="nav-item"><a href="enroll.html" class="nav-link">报名</a></li>',
+        '            <li class="nav-item nav-item-admin" data-admin-only hidden><a href="admin.html" class="nav-link nav-link-admin"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>组委会控制台</a></li>',
         '            <li class="nav-item nav-item-mobile-account"><a href="register.html" class="nav-link" id="navAccountMobile">登录 / 注册</a></li>',
         '        </ul>',
         '        <div class="nav-actions">',
-        '            <button class="search-toggle" id="searchToggle" type="button" aria-label="搜索">',
+        '            <button class="search-toggle" id="searchToggle" data-search-open type="button" aria-label="搜索">',
         '                <i class="fa-solid fa-magnifying-glass"></i>',
         '            </button>',
         '            <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题">',
@@ -50,7 +51,7 @@
         '        <div class="footer-main">',
         '            <div class="footer-brand">',
         '                <a href="index.html" class="footer-brand-lockup">',
-        '                    <span class="footer-brand-name">WFLS Table Tennis Championship 2027</span>',
+        '                    <span class="footer-brand-name">WFLS Table Tennis Championship <span data-brand-year>2027</span></span>',
         '                </a>',
         '                <p class="footer-brand-line"><span>武汉外国语学校</span> · <span>湖北省武汉市</span></p>',
         '                <p class="footer-brand-motto">挥拍逐梦，旋转青春</p>',
@@ -99,8 +100,9 @@
         '            <div class="footer-legal">',
         '                <a href="rules.html">赛制说明</a>',
         '                <a href="committee.html">组委会</a>',
+        '                <a href="admin.html" data-admin-only hidden>组委会控制台</a>',
         '            </div>',
-        '            <p class="footer-copy">&copy;2027 WFLS Table Tennis Club. All rights reserved</p>',
+        '            <p class="footer-copy">&copy;<span data-brand-year>2027</span> WFLS Table Tennis Club. All rights reserved</p>',
         '        </div>',
         '    </div>',
         '</footer>'
@@ -127,10 +129,11 @@
         '    <a class="mtab-item" href="team.html" data-match="team.html"><i class="fa-solid fa-users"></i><span>团体赛</span></a>',
         '    <a class="mtab-item" href="schedule.html" data-match="schedule.html,results.html"><i class="fa-solid fa-calendar-days"></i><span>赛程</span></a>',
         '    <a class="mtab-item" href="enroll.html" data-match="enroll.html,entrants.html"><i class="fa-solid fa-pen-to-square"></i><span>报名</span></a>',
+        '    <button type="button" class="mtab-item mtab-item-search" data-search-open aria-label="搜索站内内容"><i class="fa-solid fa-magnifying-glass"></i><span>搜索</span></button>',
         '</nav>'
     ].join('\n');
 
-    // 赛季切换（放在页脚上方，桌面与手机都可见）
+    // 赛季切换（放在页脚上方，桌面与手机都可见）；具体有哪些届次由 js/common.js 按 data/seasons.json 渲染
     var SEASON_HTML = [
         '<div class="season-bar" id="seasonBar">',
         '    <span class="season-bar-label">届次</span>',

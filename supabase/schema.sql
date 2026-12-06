@@ -1,7 +1,12 @@
 -- ========================================
--- WFLS TT 2027 报名库（Supabase / PostgreSQL）
--- 在 Supabase 控制台的 SQL Editor 里整段执行一次即可。
+-- WFLS TT 报名库（Supabase / PostgreSQL）
+-- 在 Supabase 控制台的 SQL Editor 里整段执行一次即可；重复执行是安全的。
 -- anon key 是公开的，所有权限都由下面的 RLS 与 security definer 函数把关。
+--
+-- 赛季（届次）：
+--   报名与队伍都带 season 列，默认取 public.config 里的 active_season。
+--   前端按 ?season= 选择赛季，调用 RPC 时把赛季作为参数传进来。
+--   往届赛季的名单是归档快照，管理层可以「封存」它，封存后只读。
 -- ========================================
 
 -- ---------- 基础表 ----------
@@ -19,6 +24,27 @@ insert into public.config(key, value)
 values ('account_mode', '"public"'::jsonb)
 on conflict (key) do nothing;
 
+insert into public.config(key, value)
+values ('active_season', '"2027"'::jsonb)
+on conflict (key) do nothing;
+
+-- 每个赛季一行：报名开关、归档与否都由组委会在控制台里维护
+create table if not exists public.seasons (
+    id          text primary key check (char_length(id) between 4 and 16),
+    name        text not null,
+    open_date   date,
+    close_date  date,
+    is_open     boolean not null default false,
+    is_test     boolean not null default false,
+    is_archived boolean not null default false,
+    note        text,
+    created_at  timestamptz not null default now()
+);
+
+insert into public.seasons(id, name, is_open, is_test, is_archived)
+values ('2027', '2027 届校锦标赛', true, false, false)
+on conflict (id) do nothing;
+
 create table if not exists public.profiles (
     id           uuid primary key references auth.users(id) on delete cascade,
     username     text unique not null check (char_length(username) between 2 and 24),
@@ -29,6 +55,7 @@ create table if not exists public.profiles (
 
 create table if not exists public.entries (
     id            uuid primary key default gen_random_uuid(),
+    season        text not null default '2027',
     user_id       uuid references public.profiles(id) on delete set null,
     source        text not null default 'self' check (source in ('self', 'committee')),
     event         text not null check (event in ('singles', 'team')),
@@ -39,27 +66,41 @@ create table if not exists public.entries (
     team_id       uuid,
     status        text not null default 'confirmed' check (status in ('confirmed', 'withdrawn')),
     created_at    timestamptz not null default now(),
-    withdrawn_at  timestamptz
+    withdrawn_at  timestamptz,
+    updated_at    timestamptz
 );
 
 create table if not exists public.teams (
     id          uuid primary key default gen_random_uuid(),
-    name        text not null check (char_length(name) between 2 and 20),
+    season      text not null default '2027',
+    name        text not null check (char_length(name) between 2 and 24),
     captain_id  uuid not null references public.profiles(id) on delete cascade,
     invite_code text unique not null,
     status      text not null default 'forming' check (status in ('forming', 'locked', 'dissolved')),
     created_at  timestamptz not null default now()
 );
 
+-- 老库升级：补上赛季列（表可能是上一个版本建的）
+do $$ begin
+    alter table public.entries add column if not exists season text not null default '2027';
+    alter table public.entries add column if not exists updated_at timestamptz;
+    alter table public.teams   add column if not exists season text not null default '2027';
+exception when duplicate_column then null; end $$;
+
 do $$ begin
     alter table public.entries
         add constraint entries_team_fk foreign key (team_id) references public.teams(id) on delete cascade;
 exception when duplicate_object then null; end $$;
 
-create index if not exists entries_event_idx on public.entries(event, status);
+-- 同一账号在同一赛季同一项目里只能有一条有效报名（函数里也会判断，这里是最后一道闸）
+create unique index if not exists entries_unique_self
+    on public.entries (season, event, user_id)
+ where (status = 'confirmed' and user_id is not null and source = 'self');
+
+create index if not exists entries_event_idx on public.entries(season, event, status);
 create index if not exists entries_team_idx on public.entries(team_id);
 create index if not exists entries_user_idx on public.entries(user_id);
-create index if not exists entries_name_idx on public.entries(real_name, grade, class_name);
+create index if not exists entries_name_idx on public.entries(season, real_name, grade, class_name);
 
 -- ---------- 辅助函数 ----------
 
@@ -68,9 +109,32 @@ language sql stable security definer set search_path = public as $$
     select coalesce((select value #>> '{}' from public.config where key = 'account_mode'), 'public');
 $$;
 
+create or replace function public.active_season() returns text
+language sql stable security definer set search_path = public as $$
+    select coalesce((select value #>> '{}' from public.config where key = 'active_season'), '2027');
+$$;
+
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
     select coalesce((select is_admin from public.profiles where id = auth.uid()), false);
+$$;
+
+-- 赛季参数归一化：传空就用当前赛季
+create or replace function public.norm_season(p_season text) returns text
+language sql stable security definer set search_path = public as $$
+    select coalesce(nullif(trim(p_season), ''), public.active_season());
+$$;
+
+-- 赛季报名是否开放（赛季表里没登记时，旧站按「开放」处理，不挡住既有流程）
+create or replace function public.season_is_open(p_season text) returns boolean
+language sql stable security definer set search_path = public as $$
+    select coalesce((select is_open from public.seasons where id = public.norm_season(p_season)), true);
+$$;
+
+-- 归档 / 封存的赛季只读：任何人都不能再报名、组队、改名单
+create or replace function public.season_is_locked(p_season text) returns boolean
+language sql stable security definer set search_path = public as $$
+    select coalesce((select is_archived from public.seasons where id = public.norm_season(p_season)), false);
 $$;
 
 -- 注册后自动建档：username 由前端传入 raw_user_meta_data
@@ -123,27 +187,36 @@ create trigger guard_profile_columns
 
 -- 单打报名 / 组委会代报（user_id 为空即代报）
 create or replace function public.enroll_singles(
-    p_real_name text, p_grade text, p_class_name text, p_club_uid integer default null
+    p_real_name text, p_grade text, p_class_name text,
+    p_club_uid integer default null, p_season text default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_uid uuid := auth.uid();
     v_mode text := public.account_mode();
+    v_season text := public.norm_season(p_season);
     v_id uuid;
 begin
     if v_uid is null then
         return jsonb_build_object('ok', false, 'code', 'not_signed_in');
     end if;
+    if public.season_is_locked(v_season) then
+        return jsonb_build_object('ok', false, 'code', 'season_closed');
+    end if;
+    if not public.season_is_open(v_season) then
+        return jsonb_build_object('ok', false, 'code', 'enroll_closed');
+    end if;
     if coalesce(trim(p_real_name), '') = '' or coalesce(trim(p_grade), '') = '' or coalesce(trim(p_class_name), '') = '' then
         return jsonb_build_object('ok', false, 'code', 'incomplete');
     end if;
-    if exists (select 1 from public.entries where event = 'singles' and status = 'confirmed' and user_id = v_uid) then
+    if exists (select 1 from public.entries
+                where season = v_season and event = 'singles' and status = 'confirmed' and user_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'already_enrolled');
     end if;
     -- 对外版：同一真名 + 年级 + 班级 只允许一条有效单打报名
     if v_mode = 'public' and exists (
         select 1 from public.entries
-         where event = 'singles' and status = 'confirmed'
+         where season = v_season and event = 'singles' and status = 'confirmed'
            and real_name = trim(p_real_name)
            and grade = trim(p_grade)
            and class_name = trim(p_class_name)
@@ -151,26 +224,31 @@ begin
         return jsonb_build_object('ok', false, 'code', 'duplicate_name');
     end if;
 
-    insert into public.entries (user_id, source, event, real_name, grade, class_name, club_uid)
-    values (v_uid, 'self', 'singles', trim(p_real_name), trim(p_grade), trim(p_class_name), p_club_uid)
+    insert into public.entries (season, user_id, source, event, real_name, grade, class_name, club_uid)
+    values (v_season, v_uid, 'self', 'singles', trim(p_real_name), trim(p_grade), trim(p_class_name), p_club_uid)
     returning id into v_id;
 
-    return jsonb_build_object('ok', true, 'id', v_id);
+    return jsonb_build_object('ok', true, 'id', v_id, 'season', v_season);
 end $$;
 
-create or replace function public.create_team(p_name text) returns jsonb
+create or replace function public.create_team(p_name text, p_season text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_uid uuid := auth.uid();
+    v_season text := public.norm_season(p_season);
     v_code text;
     v_id uuid;
 begin
     if v_uid is null then return jsonb_build_object('ok', false, 'code', 'not_signed_in'); end if;
+    if public.season_is_locked(v_season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
+    if not public.season_is_open(v_season) then return jsonb_build_object('ok', false, 'code', 'enroll_closed'); end if;
     if coalesce(trim(p_name), '') = '' then return jsonb_build_object('ok', false, 'code', 'incomplete'); end if;
-    if exists (select 1 from public.entries where event = 'team' and status = 'confirmed' and user_id = v_uid) then
+    if exists (select 1 from public.entries
+                where season = v_season and event = 'team' and status = 'confirmed' and user_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'already_in_team');
     end if;
-    if exists (select 1 from public.teams where lower(name) = lower(trim(p_name)) and status <> 'dissolved') then
+    if exists (select 1 from public.teams
+                where season = v_season and lower(name) = lower(trim(p_name)) and status <> 'dissolved') then
         return jsonb_build_object('ok', false, 'code', 'name_taken');
     end if;
 
@@ -180,29 +258,34 @@ begin
         exit when not exists (select 1 from public.teams where invite_code = v_code);
     end loop;
 
-    insert into public.teams (name, captain_id, invite_code)
-    values (trim(p_name), v_uid, v_code)
+    insert into public.teams (season, name, captain_id, invite_code)
+    values (v_season, trim(p_name), v_uid, v_code)
     returning id into v_id;
 
-    return jsonb_build_object('ok', true, 'team_id', v_id, 'invite_code', v_code);
+    return jsonb_build_object('ok', true, 'team_id', v_id, 'invite_code', v_code, 'season', v_season);
 end $$;
 
-create or replace function public.join_team(p_code text) returns jsonb
+create or replace function public.join_team(p_code text, p_season text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_uid uuid := auth.uid();
+    v_season text := public.norm_season(p_season);
     v_team public.teams;
     v_count int;
 begin
     if v_uid is null then return jsonb_build_object('ok', false, 'code', 'not_signed_in'); end if;
-    select * into v_team from public.teams where invite_code = upper(trim(p_code)) and status = 'forming';
+    if public.season_is_locked(v_season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
+    if not public.season_is_open(v_season) then return jsonb_build_object('ok', false, 'code', 'enroll_closed'); end if;
+    select * into v_team from public.teams
+     where invite_code = upper(trim(p_code)) and status = 'forming' and season = v_season;
     if not found then return jsonb_build_object('ok', false, 'code', 'team_not_found'); end if;
 
     select count(*) into v_count from public.entries
      where team_id = v_team.id and event = 'team' and status = 'confirmed';
     if v_count >= 4 then return jsonb_build_object('ok', false, 'code', 'team_full'); end if;
 
-    if exists (select 1 from public.entries where event = 'team' and status = 'confirmed' and user_id = v_uid) then
+    if exists (select 1 from public.entries
+                where season = v_season and event = 'team' and status = 'confirmed' and user_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'already_in_team');
     end if;
     if public.account_mode() = 'public' and exists (
@@ -219,43 +302,51 @@ end $$;
 
 -- 入队时随成员信息一起写入（join_team 只校验，实际插入由这里完成）
 create or replace function public.complete_team_entry(
-    p_team_id uuid, p_real_name text, p_grade text, p_class_name text, p_club_uid integer default null
+    p_team_id uuid, p_real_name text, p_grade text, p_class_name text,
+    p_club_uid integer default null, p_season text default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_uid uuid := auth.uid();
+    v_season text := public.norm_season(p_season);
     v_team public.teams;
     v_count int;
 begin
     if v_uid is null then return jsonb_build_object('ok', false, 'code', 'not_signed_in'); end if;
-    select * into v_team from public.teams where id = p_team_id and status = 'forming';
+    if public.season_is_locked(v_season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
+    if not public.season_is_open(v_season) then return jsonb_build_object('ok', false, 'code', 'enroll_closed'); end if;
+    select * into v_team from public.teams
+     where id = p_team_id and status = 'forming' and season = v_season;
     if not found then return jsonb_build_object('ok', false, 'code', 'team_not_found'); end if;
 
     select count(*) into v_count from public.entries
      where team_id = v_team.id and event = 'team' and status = 'confirmed';
     if v_count >= 4 then return jsonb_build_object('ok', false, 'code', 'team_full'); end if;
 
-    if exists (select 1 from public.entries where event = 'team' and status = 'confirmed' and user_id = v_uid) then
+    if exists (select 1 from public.entries
+                where season = v_season and event = 'team' and status = 'confirmed' and user_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'already_in_team');
     end if;
 
-    insert into public.entries (user_id, source, event, real_name, grade, class_name, club_uid, team_id)
-    values (v_uid, 'self', 'team', trim(p_real_name), trim(p_grade), trim(p_class_name), p_club_uid, v_team.id);
+    insert into public.entries (season, user_id, source, event, real_name, grade, class_name, club_uid, team_id)
+    values (v_season, v_uid, 'self', 'team', trim(p_real_name), trim(p_grade), trim(p_class_name), p_club_uid, v_team.id);
 
     return jsonb_build_object('ok', true);
 end $$;
 
-create or replace function public.leave_team() returns jsonb
+create or replace function public.leave_team(p_season text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_uid uuid := auth.uid();
+    v_season text := public.norm_season(p_season);
     v_team public.teams;
     v_count int;
 begin
     if v_uid is null then return jsonb_build_object('ok', false, 'code', 'not_signed_in'); end if;
+    if public.season_is_locked(v_season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
     select t.* into v_team
       from public.teams t join public.entries e on e.team_id = t.id
-     where e.user_id = v_uid and e.event = 'team' and e.status = 'confirmed'
+     where e.user_id = v_uid and e.event = 'team' and e.status = 'confirmed' and e.season = v_season
      limit 1;
     if not found then return jsonb_build_object('ok', false, 'code', 'not_in_team'); end if;
     if v_team.captain_id = v_uid then
@@ -264,7 +355,7 @@ begin
         update public.teams set status = 'dissolved' where id = v_team.id;
     end if;
     update public.entries set status = 'withdrawn', withdrawn_at = now(), team_id = null
-     where user_id = v_uid and event = 'team' and status = 'confirmed';
+     where user_id = v_uid and event = 'team' and status = 'confirmed' and season = v_season;
     return jsonb_build_object('ok', true);
 end $$;
 
@@ -276,6 +367,7 @@ declare
 begin
     select * into v_entry from public.entries where id = p_member_entry;
     if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    if public.season_is_locked(v_entry.season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
     if not exists (select 1 from public.teams where id = v_entry.team_id and captain_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'not_captain');
     end if;
@@ -284,15 +376,17 @@ begin
     return jsonb_build_object('ok', true);
 end $$;
 
-create or replace function public.withdraw_singles() returns jsonb
+create or replace function public.withdraw_singles(p_season text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_uid uuid := auth.uid();
+    v_season text := public.norm_season(p_season);
 begin
     if v_uid is null then return jsonb_build_object('ok', false, 'code', 'not_signed_in'); end if;
+    if public.season_is_locked(v_season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
     update public.entries
        set status = 'withdrawn', withdrawn_at = now(), team_id = null
-     where user_id = v_uid and event = 'singles' and status = 'confirmed';
+     where user_id = v_uid and event = 'singles' and status = 'confirmed' and season = v_season;
     return jsonb_build_object('ok', true);
 end $$;
 
@@ -301,47 +395,280 @@ language sql stable security definer set search_path = public as $$
     select jsonb_build_object('ok', true, 'is_admin', public.is_admin());
 $$;
 
--- 组委会代报（无账号也要能录）：必须 is_admin
+-- ---------- 组委会（管理员）专用 RPC ----------
+-- 以下函数一律先判 is_admin()，返回 jsonb，前端只认 {ok, code}，不把数据库错误抛给访客。
+
+-- 组委会代报（无账号也要能录）
 create or replace function public.committee_add_entry(
     p_event text, p_real_name text, p_grade text, p_class_name text,
-    p_team_id uuid default null, p_club_uid integer default null
+    p_team_id uuid default null, p_club_uid integer default null, p_season text default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
+    v_season text := public.norm_season(p_season);
     v_id uuid;
 begin
     if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if public.season_is_locked(v_season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
     if p_event not in ('singles', 'team') then return jsonb_build_object('ok', false, 'code', 'bad_event'); end if;
+    if coalesce(trim(p_real_name), '') = '' or coalesce(trim(p_grade), '') = '' or coalesce(trim(p_class_name), '') = '' then
+        return jsonb_build_object('ok', false, 'code', 'incomplete');
+    end if;
     if public.account_mode() = 'public' and exists (
         select 1 from public.entries
-         where event = p_event and status = 'confirmed'
+         where season = v_season and event = p_event and status = 'confirmed'
            and real_name = trim(p_real_name) and grade = trim(p_grade) and class_name = trim(p_class_name)
     ) then
         return jsonb_build_object('ok', false, 'code', 'duplicate_name');
     end if;
-    insert into public.entries (user_id, source, event, real_name, grade, class_name, club_uid, team_id)
-    values (null, 'committee', p_event, trim(p_real_name), trim(p_grade), trim(p_class_name), p_club_uid, p_team_id)
+    insert into public.entries (season, user_id, source, event, real_name, grade, class_name, club_uid, team_id)
+    values (v_season, null, 'committee', p_event, trim(p_real_name), trim(p_grade), trim(p_class_name), p_club_uid, p_team_id)
     returning id into v_id;
-    return jsonb_build_object('ok', true, 'id', v_id);
+    return jsonb_build_object('ok', true, 'id', v_id, 'season', v_season);
 end $$;
 
 create or replace function public.committee_withdraw(p_entry uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare
+    v_entry public.entries;
 begin
     if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    select * into v_entry from public.entries where id = p_entry;
+    if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    if public.season_is_locked(v_entry.season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
     update public.entries set status = 'withdrawn', withdrawn_at = now(), team_id = null where id = p_entry;
     return jsonb_build_object('ok', true);
+end $$;
+
+-- 更正一条报名（姓名 / 年级 / 班级 / 队伍）；只改这几列，避免误伤 user_id 与 source
+create or replace function public.committee_update_entry(
+    p_entry uuid, p_real_name text, p_grade text, p_class_name text, p_team_id uuid default null
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_entry public.entries;
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    select * into v_entry from public.entries where id = p_entry;
+    if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    if public.season_is_locked(v_entry.season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
+    if coalesce(trim(p_real_name), '') = '' or coalesce(trim(p_grade), '') = '' or coalesce(trim(p_class_name), '') = '' then
+        return jsonb_build_object('ok', false, 'code', 'incomplete');
+    end if;
+    update public.entries
+       set real_name = trim(p_real_name),
+           grade = trim(p_grade),
+           class_name = trim(p_class_name),
+           team_id = p_team_id,
+           updated_at = now()
+     where id = p_entry;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 恢复一条被移除的报名（撤回是软删除，能撤回就能恢复）
+create or replace function public.committee_restore_entry(p_entry uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_entry public.entries;
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    select * into v_entry from public.entries where id = p_entry;
+    if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    if public.season_is_locked(v_entry.season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
+    update public.entries
+       set status = 'confirmed', withdrawn_at = null,
+           team_id = case when event = 'team' then team_id else null end
+     where id = p_entry;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 队伍改名 / 锁定 / 解散
+create or replace function public.committee_update_team(
+    p_team uuid, p_name text default null, p_status text default null
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_team public.teams;
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    select * into v_team from public.teams where id = p_team;
+    if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    if public.season_is_locked(v_team.season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
+    if p_status is not null and p_status not in ('forming', 'locked', 'dissolved') then
+        return jsonb_build_object('ok', false, 'code', 'bad_status');
+    end if;
+    if p_name is not null and trim(p_name) <> '' and exists (
+        select 1 from public.teams
+         where season = v_team.season and id <> v_team.id
+           and lower(name) = lower(trim(p_name)) and status <> 'dissolved'
+    ) then
+        return jsonb_build_object('ok', false, 'code', 'name_taken');
+    end if;
+    update public.teams
+       set name = coalesce(nullif(trim(p_name), ''), name),
+           status = coalesce(p_status, status)
+     where id = p_team;
+    -- 解散即清空成员归属，名单里不会留下挂在一支废队上的人
+    if p_status = 'dissolved' then
+        update public.entries
+           set status = 'withdrawn', withdrawn_at = now(), team_id = null
+         where team_id = p_team and status = 'confirmed';
+    end if;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 管理员账号一览（带各自的报名数，控制台用来认人）
+create or replace function public.admin_list_users() returns jsonb
+language sql stable security definer set search_path = public as $$
+    select case when not public.is_admin() then jsonb_build_object('ok', false, 'code', 'not_admin')
+    else jsonb_build_object('ok', true, 'users', coalesce((
+        select jsonb_agg(row order by row->>'created_at')
+          from (
+            select jsonb_build_object(
+                       'id', p.id,
+                       'username', p.username,
+                       'display_name', p.display_name,
+                       'is_admin', p.is_admin,
+                       'created_at', p.created_at,
+                       'entries', (select count(*) from public.entries e
+                                    where e.user_id = p.id and e.status = 'confirmed')
+                   ) as row
+              from public.profiles p
+          ) s
+    ), '[]'::jsonb)) end;
+$$;
+
+-- 授予 / 撤销管理员。两个动作都能立即生效，且拒绝把自己降级（否则可能把最后一个管理员锁在门外）
+create or replace function public.admin_set_admin(p_user uuid, p_admin boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_uid uuid := auth.uid();
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if p_user is null then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    if exists (select 1 from public.profiles where id = p_user) = false then
+        return jsonb_build_object('ok', false, 'code', 'not_found');
+    end if;
+    if p_admin = false then
+        if p_user = v_uid then return jsonb_build_object('ok', false, 'code', 'self_demote'); end if;
+        if (select count(*) from public.profiles where is_admin) <= 1 then
+            return jsonb_build_object('ok', false, 'code', 'last_admin');
+        end if;
+    end if;
+    update public.profiles set is_admin = p_admin where id = p_user;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 赛季一览（含每个赛季的报名 / 队伍数）
+create or replace function public.admin_list_seasons() returns jsonb
+language sql stable security definer set search_path = public as $$
+    select case when not public.is_admin() then jsonb_build_object('ok', false, 'code', 'not_admin')
+    else jsonb_build_object('ok', true, 'active', public.active_season(), 'seasons', coalesce((
+        select jsonb_agg(row order by row->>'id')
+          from (
+            select jsonb_build_object(
+                       'id', s.id,
+                       'name', s.name,
+                       'open_date', s.open_date,
+                       'close_date', s.close_date,
+                       'is_open', s.is_open,
+                       'is_test', s.is_test,
+                       'is_archived', s.is_archived,
+                       'note', s.note,
+                       'entries', (select count(*) from public.entries e
+                                    where e.season = s.id and e.status = 'confirmed'),
+                       'teams', (select count(*) from public.teams t
+                                  where t.season = s.id and t.status <> 'dissolved')
+                   ) as row
+              from public.seasons s
+          ) x
+    ), '[]'::jsonb)) end;
+$$;
+
+-- 新增 / 修改赛季（控制台里建测试赛季就靠它）
+create or replace function public.admin_upsert_season(
+    p_id text, p_name text, p_open_date date default null, p_close_date date default null,
+    p_is_open boolean default false, p_is_test boolean default false,
+    p_is_archived boolean default false, p_note text default null
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_id text := trim(coalesce(p_id, ''));
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if v_id !~ '^[0-9]{4,8}$' then return jsonb_build_object('ok', false, 'code', 'bad_season'); end if;
+    if p_open_date is not null and p_close_date is not null and p_open_date > p_close_date then
+        return jsonb_build_object('ok', false, 'code', 'bad_window');
+    end if;
+    insert into public.seasons (id, name, open_date, close_date, is_open, is_test, is_archived, note)
+    values (v_id, coalesce(nullif(trim(p_name), ''), v_id || ' 届'),
+            p_open_date, p_close_date, coalesce(p_is_open, false),
+            coalesce(p_is_test, false), coalesce(p_is_archived, false), nullif(trim(p_note), ''))
+    on conflict (id) do update
+        set name = excluded.name,
+            open_date = excluded.open_date,
+            close_date = excluded.close_date,
+            is_open = excluded.is_open,
+            is_test = excluded.is_test,
+            is_archived = excluded.is_archived,
+            note = excluded.note;
+    return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- 切换当前赛季：只改 config，不动任何历史数据
+create or replace function public.admin_set_active_season(p_season text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_season text := trim(coalesce(p_season, ''));
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if not exists (select 1 from public.seasons where id = v_season) then
+        return jsonb_build_object('ok', false, 'code', 'bad_season');
+    end if;
+    update public.config set value = to_jsonb(v_season) where key = 'active_season';
+    return jsonb_build_object('ok', true, 'active', v_season);
+end $$;
+
+-- 报名开关（也得能在控制台里一键切换，不用进 SQL Editor）
+create or replace function public.admin_set_account_mode(p_mode text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if p_mode not in ('public', 'beta') then return jsonb_build_object('ok', false, 'code', 'bad_mode'); end if;
+    update public.config set value = to_jsonb(p_mode) where key = 'account_mode';
+    return jsonb_build_object('ok', true, 'mode', p_mode);
+end $$;
+
+-- 清空测试赛季的数据（只允许对 is_test 的赛季用，避免把正式名单删掉）
+create or replace function public.admin_clear_season(p_season text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_season text := trim(coalesce(p_season, ''));
+    v_is_test boolean;
+    v_entries int;
+    v_teams int;
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    select is_test into v_is_test from public.seasons where id = v_season;
+    if not found then return jsonb_build_object('ok', false, 'code', 'bad_season'); end if;
+    if not coalesce(v_is_test, false) then return jsonb_build_object('ok', false, 'code', 'not_test_season'); end if;
+
+    delete from public.entries where season = v_season;
+    get diagnostics v_entries = row_count;
+    delete from public.teams where season = v_season;
+    get diagnostics v_teams = row_count;
+    return jsonb_build_object('ok', true, 'entries', v_entries, 'teams', v_teams);
 end $$;
 
 -- ---------- 表级授权 ----------
 -- ⚠ 不能依赖建项目时的「Expose new tables in the public schema to the Data API」开关：
 --   那个开关关着时，新表不会自动授权给 anon/authenticated，报名表/队伍列表会读不出来。
 --   这里显式授权，让脚本在任何项目设置下行为一致。
---   只授予 SELECT；所有写操作都走下面的 security definer 函数（以属主身份运行，不受此限制）。
+--   只授予 SELECT；所有写操作都走上面的 security definer 函数（以属主身份运行，不受此限制）。
 
-grant select on public.config, public.profiles, public.entries, public.teams to anon, authenticated;
+grant select on public.config, public.profiles, public.entries, public.teams, public.seasons to anon, authenticated;
 -- 写权限一律收回：即便项目设置把整表权限都给了 anon，也只能读。
-revoke insert, update, delete on public.config, public.entries, public.teams from anon, authenticated;
+revoke insert, update, delete on public.config, public.entries, public.teams, public.seasons from anon, authenticated;
 revoke insert, delete on public.profiles from anon, authenticated;
 revoke update on public.profiles from anon, authenticated;
 grant update (display_name) on public.profiles to authenticated;
@@ -352,10 +679,15 @@ alter table public.config   enable row level security;
 alter table public.profiles enable row level security;
 alter table public.entries  enable row level security;
 alter table public.teams    enable row level security;
+alter table public.seasons  enable row level security;
 
--- config：只读（account_mode 对前台可见）
+-- config：只读（account_mode / active_season 对前台可见）
 drop policy if exists config_read on public.config;
 create policy config_read on public.config for select using (true);
+
+-- seasons：公开只读（前台用它判断报名窗口与归档态）
+drop policy if exists seasons_read on public.seasons;
+create policy seasons_read on public.seasons for select using (true);
 
 -- profiles：公开只读（报名表要显示真名），本人只可改 display_name
 drop policy if exists profiles_read on public.profiles;
@@ -377,14 +709,25 @@ drop policy if exists entries_delete_self on public.entries;
 drop policy if exists teams_read on public.teams;
 create policy teams_read on public.teams for select using (true);
 
--- 函数执行权
-grant execute on function public.enroll_singles(text, text, text, integer) to authenticated;
-grant execute on function public.create_team(text) to authenticated;
-grant execute on function public.join_team(text) to authenticated;
-grant execute on function public.complete_team_entry(uuid, text, text, text, integer) to authenticated;
-grant execute on function public.leave_team() to authenticated;
+-- ---------- 函数执行权 ----------
+
+grant execute on function public.enroll_singles(text, text, text, integer, text) to authenticated;
+grant execute on function public.create_team(text, text) to authenticated;
+grant execute on function public.join_team(text, text) to authenticated;
+grant execute on function public.complete_team_entry(uuid, text, text, text, integer, text) to authenticated;
+grant execute on function public.leave_team(text) to authenticated;
 grant execute on function public.remove_member(uuid) to authenticated;
-grant execute on function public.withdraw_singles() to authenticated;
+grant execute on function public.withdraw_singles(text) to authenticated;
 grant execute on function public.am_i_admin() to authenticated;
-grant execute on function public.committee_add_entry(text, text, text, text, uuid, integer) to authenticated;
+grant execute on function public.committee_add_entry(text, text, text, text, uuid, integer, text) to authenticated;
 grant execute on function public.committee_withdraw(uuid) to authenticated;
+grant execute on function public.committee_update_entry(uuid, text, text, text, uuid) to authenticated;
+grant execute on function public.committee_restore_entry(uuid) to authenticated;
+grant execute on function public.committee_update_team(uuid, text, text) to authenticated;
+grant execute on function public.admin_list_users() to authenticated;
+grant execute on function public.admin_set_admin(uuid, boolean) to authenticated;
+grant execute on function public.admin_list_seasons() to authenticated;
+grant execute on function public.admin_upsert_season(text, text, date, date, boolean, boolean, boolean, text) to authenticated;
+grant execute on function public.admin_set_active_season(text) to authenticated;
+grant execute on function public.admin_set_account_mode(text) to authenticated;
+grant execute on function public.admin_clear_season(text) to authenticated;

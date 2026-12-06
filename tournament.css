@@ -578,6 +578,92 @@
 .tt-form-msg.is-error { color: var(--accent-red); }
 .tt-form-msg.is-ok { color: var(--accent-green); }
 
+/* 字段校验失败：红框 + 轻微抖动，比只在底部写一行字更容易被看到 */
+.tt-form-row input.is-invalid,
+.tt-form-row select.is-invalid {
+    border-color: var(--accent-red);
+    background: rgba(255, 77, 79, 0.05);
+    animation: tt-field-shake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+.tt-form-row input.is-invalid:focus,
+.tt-form-row select.is-invalid:focus {
+    box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.16);
+}
+@keyframes tt-field-shake {
+    10%, 90% { transform: translateX(-1px); }
+    30%, 70% { transform: translateX(2px); }
+    50% { transform: translateX(-2px); }
+}
+
+/* 提交中的按钮：转圈 + 禁用观感，避免用户以为没点上而反复点 */
+.btn.is-busy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    opacity: 0.85;
+    cursor: progress;
+}
+.btn.is-busy:disabled { opacity: 0.85; }
+.tt-spinner {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: tt-spin 0.68s linear infinite;
+}
+@keyframes tt-spin { to { transform: rotate(360deg); } }
+
+/* 「已登录」提示：图标 + 两行文案 */
+.tt-signed-in-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+.tt-signed-in-box > i {
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: var(--primary-blue);
+    flex: 0 0 auto;
+}
+
+/* 报名截止提示：锁定图标 + 两行说明 */
+.tt-lock-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+    border-color: rgba(240, 165, 0, 0.35);
+    background: rgba(240, 165, 0, 0.09);
+}
+.tt-lock-note > i {
+    color: var(--accent-gold);
+    font-size: 1rem;
+    line-height: 1.6;
+    flex: 0 0 auto;
+}
+
+/* 截止后表单整体降饱和，一眼看出「现在不能填」 */
+.tt-form-row input:disabled,
+.tt-form-row select:disabled {
+    background: var(--bg-lighter);
+    color: var(--text-muted);
+    cursor: not-allowed;
+    opacity: 0.9;
+}
+.dark-mode .tt-form-row input:disabled,
+.dark-mode .tt-form-row select:disabled { background: var(--bg-light); }
+.tt-form-row input:disabled::placeholder { color: var(--text-muted); opacity: 0.7; }
+.btn:disabled { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+    .tt-form-row input.is-invalid,
+    .tt-form-row select.is-invalid { animation: none; }
+    .tt-spinner { animation-duration: 1.6s; }
+}
+
 .tt-tabs {
     display: flex;
     gap: 6px;
@@ -811,4 +897,498 @@
 @media (max-width: 768px) {
     .season-bar { padding: 8px 14px 0; font-size: 0.72rem; }
     .season-tab { min-height: 44px; padding: 8px 14px; font-size: 0.78rem; }
+    /* 手机端：届次条改成横向滚动的胶囊，别把「测试赛季」挤成三行 */
+    .season-bar { flex-wrap: nowrap; align-items: center; overflow: hidden; }
+    .season-bar-label { flex: 0 0 auto; }
+    .season-bar-tabs {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 2px;
+    }
+    .season-bar-tabs::-webkit-scrollbar { display: none; }
+    .season-tab { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; }
+    .season-tab em { display: inline-block; white-space: nowrap; }
 }
+
+/* ================================================================
+   组委会控制台（admin.html）
+   本页只在管理员登录后可见；样式仍复用 --tt-* 与全站 token。
+   ================================================================ */
+
+.tt-admin-hero { min-height: 260px; }
+.tt-admin-page .section { padding-top: 26px; }
+
+/* ---------- 门槛提示 ---------- */
+
+.tt-gate-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    max-width: 620px;
+    margin: 0 auto;
+    font-size: 0.9rem;
+    line-height: 1.75;
+}
+.tt-gate-box > i {
+    font-size: 1.25rem;
+    color: var(--primary-blue);
+    flex: 0 0 auto;
+    margin-top: 2px;
+}
+.tt-admin-page #adminGate .tt-form-actions { justify-content: center; }
+
+/* ---------- 概览 ---------- */
+
+.tt-admin-summary {
+    background: var(--bg-white);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 18px;
+}
+.tt-admin-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.tt-admin-summary-head > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tt-admin-summary-season {
+    font-family: var(--font-en);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.tt-admin-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+    gap: 10px;
+}
+.tt-admin-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--bg-lighter);
+}
+.tt-admin-metric-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; }
+.tt-admin-metric-value {
+    font-family: var(--font-en);
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+}
+.tt-admin-metric-value em {
+    font-style: normal;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-left: 3px;
+}
+.tt-admin-metric-sub { font-size: 0.68rem; color: var(--text-muted); }
+
+/* ---------- 小标签 ---------- */
+
+.tt-admin-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    background: var(--bg-lighter);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.tt-admin-chip.is-active { background: var(--primary-pale); color: var(--primary-blue); }
+.tt-admin-chip.is-test { background: rgba(240, 165, 0, 0.16); color: #b57500; }
+.tt-admin-chip.is-locked { background: rgba(255, 77, 79, 0.12); color: var(--accent-red); }
+.tt-admin-chip.is-open { background: rgba(82, 196, 26, 0.14); color: #3f8f14; }
+.dark-mode .tt-admin-chip.is-test { color: #fbbf24; }
+.dark-mode .tt-admin-chip.is-open { color: #6fdc4a; }
+.tt-admin-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.tt-admin-state {
+    display: inline-flex;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.tt-admin-state.is-on { background: rgba(82, 196, 26, 0.14); color: #3f8f14; }
+.tt-admin-state.is-off { background: var(--bg-lighter); color: var(--text-muted); }
+.dark-mode .tt-admin-state.is-on { color: #6fdc4a; }
+.tt-admin-code {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.82rem;
+    letter-spacing: 1px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--bg-lighter);
+}
+.tt-admin-hint { font-size: 0.74rem; color: var(--text-muted); font-weight: 400; }
+
+/* ---------- 分页签 ---------- */
+
+.tt-admin-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 5px;
+    margin-bottom: 16px;
+    border-radius: 14px;
+    background: var(--bg-lighter);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.tt-admin-tabs::-webkit-scrollbar { display: none; }
+.tt-admin-tab {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.tt-admin-tab i { font-size: 0.86rem; }
+.tt-admin-tab:hover { color: var(--primary-blue); }
+.tt-admin-tab.active {
+    background: var(--bg-white);
+    color: var(--primary-blue);
+    box-shadow: var(--shadow-sm);
+}
+.dark-mode .tt-admin-tab.active { background: var(--bg-white); }
+
+/* ---------- 顶部提示信息 ---------- */
+
+.tt-admin-msg {
+    display: none;
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    line-height: 1.6;
+}
+.tt-admin-msg:not([hidden]) { display: block; }
+.tt-admin-msg.is-error { background: rgba(255, 77, 79, 0.1); color: var(--accent-red); }
+.tt-admin-msg.is-ok { background: rgba(82, 196, 26, 0.12); color: #3f8f14; }
+.dark-mode .tt-admin-msg.is-ok { color: #6fdc4a; }
+.tt-admin-msg.is-pop { animation: tt-msg-in 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ---------- 工具条 ---------- */
+
+.tt-admin-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.tt-admin-search {
+    flex: 1 1 220px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 13px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--bg-white);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.tt-admin-search:focus-within { border-color: var(--primary-blue); box-shadow: 0 0 0 3px var(--primary-pale); }
+.tt-admin-search i { color: var(--text-muted); font-size: 0.86rem; flex: 0 0 auto; }
+.tt-admin-search input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    padding: 10px 0;
+}
+.tt-admin-switch label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 0 13px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--bg-white);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.tt-admin-switch input { accent-color: var(--primary-blue); width: 16px; height: 16px; }
+
+/* ---------- 名单表格 ---------- */
+
+.tt-admin-table td { vertical-align: middle; }
+.tt-admin-table tr.is-withdrawn { opacity: 0.62; }
+.tt-admin-table tr.is-withdrawn .tt-name { text-decoration: line-through; }
+.tt-admin-table tr.is-editing { background: var(--primary-pale); }
+.tt-admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.tt-admin-actions .btn { white-space: nowrap; }
+.tt-admin-actions .btn.is-danger { color: var(--accent-red); border-color: rgba(255, 77, 79, 0.35); }
+.tt-admin-actions .btn.is-danger:hover { background: rgba(255, 77, 79, 0.08); border-color: var(--accent-red); }
+.tt-admin-actions .btn.is-disabled { opacity: 0.55; }
+.tt-admin-inline {
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-white);
+    font-family: inherit;
+    font-size: 0.84rem;
+    color: var(--text-primary);
+}
+.tt-admin-inline:focus { outline: none; border-color: var(--primary-blue); box-shadow: 0 0 0 2px var(--primary-pale); }
+.tt-admin-inline-pair { display: flex; gap: 6px; }
+.tt-admin-inline-pair .tt-admin-inline { flex: 1 1 0; min-width: 0; }
+
+/* ---------- 表单（控制台里更紧凑） ---------- */
+
+.tt-form-card.tt-form-card-flat {
+    max-width: none;
+    margin: 0;
+    box-shadow: none;
+    background: var(--bg-lighter);
+    border: 1px solid var(--border-color);
+}
+.tt-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0 14px;
+}
+.tt-admin-checks {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin: 4px 0 16px;
+}
+.tt-admin-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+.tt-admin-checks input { accent-color: var(--primary-blue); width: 17px; height: 17px; }
+
+/* ---------- 报名校验强度：两张可选卡片 ---------- */
+
+.tt-admin-choice {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+}
+.tt-admin-choice-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-white);
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+.tt-admin-choice-item:hover { border-color: var(--primary-light); }
+.tt-admin-choice-item.active {
+    border-color: var(--primary-blue);
+    box-shadow: 0 0 0 3px var(--primary-pale);
+}
+.tt-admin-choice-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.tt-admin-choice-title i { color: var(--primary-blue); opacity: 0; transition: opacity var(--transition-fast); }
+.tt-admin-choice-item.active .tt-admin-choice-title i { opacity: 1; }
+.tt-admin-choice-desc { font-size: 0.8rem; line-height: 1.65; color: var(--text-secondary); }
+
+/* ---------- 赛季列表 ---------- */
+
+.tt-admin-season-list { display: flex; flex-direction: column; gap: 10px; }
+.tt-admin-season {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-lighter);
+}
+.tt-admin-season.is-viewing { border-color: var(--primary-light); background: var(--primary-pale); }
+.tt-admin-season-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tt-admin-season-id {
+    font-family: var(--font-en);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--primary-blue);
+}
+.tt-admin-season-name { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
+.tt-admin-season-meta {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+/* ---------- 手机端 ---------- */
+
+@media (max-width: 768px) {
+    .tt-admin-hero { min-height: 200px; }
+    .tt-admin-summary { padding: 14px 14px; border-radius: var(--radius-md); }
+    .tt-admin-summary-head { gap: 10px; }
+    .tt-admin-summary-head .btn { width: 100%; justify-content: center; }
+    .tt-admin-metrics { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tt-admin-metric { padding: 8px 10px; }
+    .tt-admin-metric-value { font-size: 1.15rem; }
+    .tt-admin-tabs { border-radius: 12px; flex-wrap: wrap; }
+    .tt-admin-tab { flex: 0 0 auto; min-height: 44px; padding: 8px 12px; font-size: 0.78rem; }
+    .tt-admin-toolbar { gap: 8px; }
+    .tt-admin-search { flex: 1 1 100%; min-height: 46px; }
+    .tt-admin-switch label { min-height: 44px; flex: 1 1 auto; justify-content: center; }
+    .tt-form-card.tt-form-card-flat { padding: 14px 12px; }
+    .tt-form-grid { grid-template-columns: 1fr; gap: 0; }
+    .tt-admin-checks { gap: 4px 16px; }
+
+    /* 名单 → 卡片：一行一条，操作用整行按钮，拇指容易点 */
+    .tt-admin-table.tt-table,
+    .tt-admin-table.tt-table tbody,
+    .tt-admin-table.tt-table tr,
+    .tt-admin-table.tt-table td { display: block; width: 100%; }
+    .tt-admin-table.tt-table thead { display: none; }
+    .tt-admin-table.tt-table tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+            "name state"
+            "meta meta"
+            "team team"
+            "actions actions";
+        gap: 4px 10px;
+        padding: 12px 4px;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .tt-admin-table.tt-table tr:last-child { border-bottom: none; }
+    .tt-admin-table.tt-table td {
+        border: none;
+        padding: 0;
+        white-space: normal;
+        text-align: left;
+    }
+    .tt-admin-table.tt-table td::before { content: none; }
+    .tt-admin-table.tt-table td:nth-child(1) { grid-area: team; }
+    .tt-admin-table.tt-table td:nth-child(2) { grid-area: name; font-weight: 600; font-size: 0.94rem; }
+    .tt-admin-table.tt-table td:nth-child(3) { grid-area: meta; color: var(--text-muted); font-size: 0.78rem; }
+    .tt-admin-table.tt-table td:nth-child(4) { grid-area: team; }
+    .tt-admin-table.tt-table td:nth-child(5) { grid-area: meta; justify-self: end; font-size: 0.74rem; color: var(--text-muted); }
+    .tt-admin-table.tt-table td:nth-child(6) { grid-area: state; justify-self: end; }
+    .tt-admin-table.tt-table td:nth-child(7) { grid-area: actions; margin-top: 4px; }
+    .tt-admin-table .tt-admin-actions { gap: 8px; }
+    .tt-admin-table .tt-admin-actions .btn {
+        flex: 1 1 0;
+        min-height: 40px;
+        justify-content: center;
+        border-radius: 10px;
+    }
+    .tt-admin-table tr.is-editing {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        border-radius: 12px;
+    }
+    .tt-admin-table tr.is-editing td { display: block; }
+    .tt-admin-table tr.is-editing td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        margin-bottom: 3px;
+    }
+    .tt-admin-inline { min-height: 44px; font-size: 16px; }
+    .tt-admin-inline-pair { flex-direction: column; }
+    .tt-admin-season { padding: 12px; }
+    .tt-admin-season .tt-admin-actions .btn { flex: 1 1 44%; min-height: 40px; justify-content: center; }
+}
+
+/* ---------- 报名页：当前届次提示 ---------- */
+
+.tt-season-note {
+    margin: 0 0 14px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--bg-lighter);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    line-height: 1.5;
+}
+.tt-season-note > i { color: var(--primary-blue); font-size: 0.85rem; flex: 0 0 auto; }
+.tt-season-note strong { color: var(--primary-blue); font-weight: 700; }
+.tt-season-note-hint { color: var(--text-muted); font-size: 0.74rem; }
+
+/* ---------- 届次切换：点了就转圈，别让人以为没反应 ---------- */
+
+.season-tab.is-switching { opacity: 0.7; pointer-events: none; }
+.season-tab.is-switching::after {
+    content: '';
+    width: 11px;
+    height: 11px;
+    margin-left: 2px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: tt-spin 0.68s linear infinite;
+    display: inline-block;
+}
+
+/* ---------- 抽屉里的控制台入口 ---------- */
+
+.nav-link-admin { display: inline-flex; align-items: center; gap: 6px; }
+.nav-link-admin i { font-size: 0.78rem; color: var(--primary-blue); }
+.nav-item-admin[hidden] { display: none !important; }
+
+/* ---------- 底部标签栏的搜索项：与链接保持同一观感 ---------- */
+
+.mtab-item-search { appearance: none; -webkit-appearance: none; outline: none; }
+.mtab-item-search:focus-visible { outline: 2px solid var(--primary-blue); outline-offset: -4px; border-radius: 10px; }
+.mtab-item:active { opacity: 0.72; }
