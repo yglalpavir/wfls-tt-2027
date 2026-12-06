@@ -24,6 +24,7 @@ await db.exec(`
         id uuid primary key default gen_random_uuid(),
         email text unique,
         raw_user_meta_data jsonb default '{}'::jsonb,
+        last_sign_in_at timestamptz default now(),
         created_at timestamptz default now()
     );
     create or replace function auth.uid() returns uuid
@@ -139,22 +140,39 @@ await asRoot();
 // ---------- 6. 建队 / 邀请码 / 满员 / 移除 ----------
 console.log('\n[6] 组队流程（create_team / join_team / complete_team_entry）');
 await asUser(users.alice);
-r = await db.query(`select public.create_team('高二1班一队') as r`);
+r = await db.query(`select public.create_team('空信息队') as r`);
+ok('建队缺少队长信息被拒（incomplete）', r.rows[0].r.code === 'incomplete', JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.create_team('高二1班一队', null, '爱丽丝','高二','高二1班') as r`);
 const team = r.rows[0].r;
 ok('alice 建队成功', team.ok === true, JSON.stringify(team));
 ok('邀请码为 6 位', typeof team.invite_code === 'string' && team.invite_code.length === 6, team.invite_code);
+ok('建队返回队长报名 id', typeof team.entry_id === 'string' && team.entry_id.length > 0, team.entry_id);
 
 r = await db.query(`select public.account_mode() as m`);
 ok('account_mode = public', r.rows[0].m === 'public');
 
-// 队长入队需要先报名自己的队伍（前端流程：建队后 complete_team_entry）
+// 队长本人必须已经在这支队里，页面才能显示「我的队伍」
+const captainRows = await db.query(`select count(*)::int as n from public.entries
+    where team_id=$1 and status='confirmed'`, [team.team_id]);
+ok('建队后队长自动入队（队内 1 人）', captainRows.rows[0].n === 1);
+
 r = await db.query(`select public.complete_team_entry($1,'爱丽丝','高二','高二1班') as r`, [team.team_id]);
-ok('队长入队成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('队长重复入队被拒（already_in_team）', r.rows[0].r.code === 'already_in_team', JSON.stringify(r.rows[0].r));
+
+// 对外版：同名同班不能再用第二个账号报团体
+await asUser(users.bob);
+r = await db.query(`select public.create_team('高二1班二队', null, '爱丽丝','高二','高二1班') as r`);
+ok('对外版建队重复身份被拒（duplicate_name）', r.rows[0].r.code === 'duplicate_name', JSON.stringify(r.rows[0].r));
 
 for (const [name, uid, real] of [['bob', users.bob, '鲍勃'], ['carol', users.carol, '卡罗尔'], ['dave', users.dave, '戴夫']]) {
     await asUser(uid);
     const j = await db.query(`select public.join_team($1) as r`, [team.invite_code]);
     if (!j.rows[0].r.ok) { ok(name + ' join_team', false, JSON.stringify(j.rows[0].r)); continue; }
+    if (name === 'bob') {
+        const dup = await db.query(`select public.complete_team_entry($1,'爱丽丝','高二','高二1班') as r`, [team.team_id]);
+        ok('入队时重复身份被拒（duplicate_name）', dup.rows[0].r.code === 'duplicate_name', JSON.stringify(dup.rows[0].r));
+    }
     const c = await db.query(`select public.complete_team_entry($1,$2,'高二','高二3班') as r`, [team.team_id, real]);
     ok(name + ' 入队', c.rows[0].r.ok === true, JSON.stringify(c.rows[0].r));
 }
@@ -324,6 +342,43 @@ r = await db.query(`select public.admin_list_users() as r`);
 const adminUsers = r.rows[0].r.users || [];
 ok('账号列表可用且只有 admin 是管理员',
     adminUsers.length === 6 && adminUsers.filter(u => u.is_admin).length === 1, 'n=' + adminUsers.length);
+ok('账号列表带最近登录时间', adminUsers.every(u => Object.prototype.hasOwnProperty.call(u, 'last_sign_in_at')),
+    JSON.stringify(adminUsers[0]));
+
+// 本人改显示名
+await asUser(users.alice);
+r = await db.query(`select public.update_my_display_name('爱丽丝二号') as r`);
+ok('本人修改显示名成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('显示名已落库', (await db.query(`select display_name from public.profiles where id=$1`, [users.alice])).rows[0].display_name === '爱丽丝二号');
+
+r = await db.query(`select public.update_my_display_name('   ') as r`);
+ok('空显示名被拒（incomplete）', r.rows[0].r.code === 'incomplete', JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.update_my_display_name('${'长'.repeat(25)}') as r`);
+ok('过长的显示名被拒（incomplete）', r.rows[0].r.code === 'incomplete', JSON.stringify(r.rows[0].r));
+
+// 普通账号不能改别人
+await asUser(users.bob);
+r = await db.query(`select public.admin_update_user($1, '被改名') as r`, [users.alice]);
+ok('普通账号改他人显示名被拒（not_admin）', r.rows[0].r.code === 'not_admin', JSON.stringify(r.rows[0].r));
+
+// 管理员可以改任意账号的显示名
+await asUser(users.admin);
+r = await db.query(`select public.admin_update_user($1, '爱丽丝') as r`, [users.alice]);
+ok('管理员修改他人显示名成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+ok('管理员改名已落库', (await db.query(`select display_name from public.profiles where id=$1`, [users.alice])).rows[0].display_name === '爱丽丝');
+
+r = await db.query(`select public.admin_update_user($1, '谁') as r`, ['99999999-9999-9999-9999-999999999999']);
+ok('改不存在的账号被拒（not_found）', r.rows[0].r.code === 'not_found', JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_update_user($1, '') as r`, [users.alice]);
+ok('管理员提交空显示名被拒（incomplete）', r.rows[0].r.code === 'incomplete', JSON.stringify(r.rows[0].r));
+
+// 未登录调用
+await asRoot();
+r = await db.query(`select public.update_my_display_name('无名') as r`);
+ok('未登录改显示名被拒（not_signed_in）', r.rows[0].r.code === 'not_signed_in', JSON.stringify(r.rows[0].r));
+await asUser(users.admin);
 
 // ---------- 13. 报名更正 / 恢复 / 队伍维护 ----------
 console.log('\n[13] 名单更正与队伍维护');

@@ -27,9 +27,8 @@ await db.query(`insert into auth.users (id,email,raw_user_meta_data) values
     ('11111111-1111-1111-1111-111111111111','a@x.invalid','{"username":"alice","display_name":"Alice"}'::jsonb)`);
 await db.exec(`set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111'`);
 await db.query(`select public.enroll_singles('张三','高二','高二1班')`);
-await db.query(`select public.create_team('高二1班一队')`);
+await db.query(`select public.create_team('高二1班一队', null, '张三','高二','高二1班')`);
 const t = (await db.query(`select id, invite_code from public.teams limit 1`)).rows[0];
-await db.query(`select public.complete_team_entry($1,'张三','高二','高二1班')`, [t.id]);
 await db.exec(`reset request.jwt.claim.sub`);
 
 // 把 admin-queries.sql 按分号切成单条，逐条执行

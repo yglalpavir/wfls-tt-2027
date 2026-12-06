@@ -56,9 +56,11 @@ const TT_ADMIN = (function () {
             entrySource: 'all',     // all | self | committee
             showWithdrawn: false,
             teamStatus: 'all',      // all | forming | locked | dissolved
-            onlyAdmins: false
+            userView: 'all',        // all | admins | members | none | captains
+            userSort: 'role'        // role | recent | entries | name
         },
         seasonMeta: null,
+        openUser: '',
         loaded: false
     };
 
@@ -77,6 +79,13 @@ const TT_ADMIN = (function () {
         { key: 'forming', label: '招人中' },
         { key: 'locked', label: '已锁定' },
         { key: 'dissolved', label: '已解散' }
+    ];
+    const USER_VIEW_TABS = [
+        { key: 'all', label: '全部账号' },
+        { key: 'admins', label: '管理员' },
+        { key: 'members', label: '本届已报名' },
+        { key: 'none', label: '本届未报名' },
+        { key: 'captains', label: '队长' }
     ];
 
     function msg(code, extra) {
@@ -737,6 +746,42 @@ const TT_ADMIN = (function () {
         return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
 
+    /** 账号一览：每行一个账号，附本届报名概况与登录时间 */
+    function exportUsers(btn) {
+        if (!state.users.length) { setMsg('当前没有可导出的账号。', 'error'); return; }
+        const head = ['用户名', '显示名', '权限', '本届报名', '单打', '队伍', '队长',
+            '累计报名', '注册时间', '最近登录'];
+        const lines = [head.join(',')].concat(state.users.map(u => {
+            const info = userSeasonInfo(u);
+            return [
+                u.username,
+                u.display_name,
+                u.is_admin ? '管理员' : '普通账号',
+                info.entries.length,
+                info.singles ? '已报名' : '',
+                info.teamName || '',
+                info.captain ? '是' : '',
+                u.entries || 0,
+                fmtDay(u.created_at),
+                fmtDayTime(u.last_sign_in_at)
+            ].map(csvCell).join(',');
+        }));
+        const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '账号一览-' + state.season + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        setMsg('已导出 ' + state.users.length + ' 个账号。', 'ok');
+        if (btn) {
+            btn.classList.add('is-flash');
+            setTimeout(() => btn.classList.remove('is-flash'), 700);
+        }
+    }
+
     /* ---------------- 队伍 ---------------- */
 
     function renderTeamFilters() {
@@ -884,16 +929,96 @@ const TT_ADMIN = (function () {
 
     /* ---------------- 账号与权限 ---------------- */
 
+    /** 一个账号在「当前届次」的报名情况：单打 / 团体 / 是否队长 */
+    function userSeasonInfo(u) {
+        const mine = state.entries.filter(e => String(e.user_id) === String(u.id) && e.status === 'confirmed');
+        const singles = mine.find(e => e.event === 'singles') || null;
+        const teamEntry = mine.find(e => e.event === 'team') || null;
+        const team = teamEntry ? (state.teams.find(t => t.id === teamEntry.team_id) || null) : null;
+        return {
+            entries: mine,
+            singles,
+            teamEntry,
+            team,
+            captain: !!(team && String(team.captain_id) === String(u.id)),
+            teamName: team ? team.name : (teamEntry ? '队伍已解散' : '')
+        };
+    }
+
+    function fmtDay(v) {
+        const s = String(v || '');
+        return s ? s.slice(0, 10) : '';
+    }
+
+    function fmtDayTime(v) {
+        const s = String(v || '');
+        return s ? s.slice(0, 16).replace('T', ' ') : '';
+    }
+
+    function renderUserSummary() {
+        const host = document.getElementById('adminUserSummary');
+        if (!host) return;
+        const total = state.users.length;
+        const admins = state.users.filter(u => u.is_admin).length;
+        let joined = 0, captains = 0;
+        state.users.forEach(u => {
+            const info = userSeasonInfo(u);
+            if (info.entries.length) joined++;
+            if (info.captain) captains++;
+        });
+        const idle = Math.max(total - joined, 0);
+        host.innerHTML = '<div class="tt-admin-metrics">' +
+            metric('账号', total, '个') +
+            metric('管理员', admins, '人') +
+            metric('本届已报名', joined, '人') +
+            metric('本届未报名', idle, '人', idle ? '还没报名' : '全员到齐', idle ? 'attention' : '') +
+            metric('队长', captains, '人') +
+            '</div>';
+    }
+
+    function renderUserFilters(counts) {
+        const host = document.getElementById('adminUserFilters');
+        if (!host) return;
+        chipbar(host, USER_VIEW_TABS.map(t => Object.assign({}, t, { count: counts[t.key] })),
+            state.filters.userView, key => {
+                state.filters.userView = key;
+                renderUsers();
+            });
+    }
+
     function renderUsers() {
         const host = document.getElementById('adminUsers');
         if (!host) return;
         const q = state.filters.users.trim().toLowerCase();
+        const view = state.filters.userView;
+        const sort = state.filters.userSort;
         const session = TT_AUTH.getSession() || {};
-        const rows = state.users
-            .filter(u => !state.filters.onlyAdmins || u.is_admin)
-            .filter(u => !q || (String(u.username) + ' ' + String(u.display_name)).toLowerCase().indexOf(q) >= 0)
-            .sort((a, b) => (b.is_admin ? 1 : 0) - (a.is_admin ? 1 : 0) ||
-                String(a.username).localeCompare(String(b.username)));
+
+        let rows = state.users.map(u => Object.assign({}, u, { info: userSeasonInfo(u) }));
+        const counts = {
+            all: rows.length,
+            admins: rows.filter(u => u.is_admin).length,
+            members: rows.filter(u => u.info.entries.length).length,
+            none: rows.filter(u => !u.info.entries.length).length,
+            captains: rows.filter(u => u.info.captain).length
+        };
+        renderUserSummary();
+        renderUserFilters(counts);
+
+        rows = rows.filter(u => {
+            if (view === 'admins') return u.is_admin;
+            if (view === 'members') return u.info.entries.length > 0;
+            if (view === 'none') return u.info.entries.length === 0;
+            if (view === 'captains') return u.info.captain;
+            return true;
+        }).filter(u => !q || (String(u.username) + ' ' + String(u.display_name)).toLowerCase().indexOf(q) >= 0);
+
+        const byName = (a, b) => String(a.username).localeCompare(String(b.username), 'zh-Hans-CN');
+        if (sort === 'recent') rows.sort((a, b) =>
+            String(b.last_sign_in_at || '').localeCompare(String(a.last_sign_in_at || '')) || byName(a, b));
+        else if (sort === 'entries') rows.sort((a, b) => (b.info.entries.length - a.info.entries.length) || byName(a, b));
+        else if (sort === 'name') rows.sort(byName);
+        else rows.sort((a, b) => (b.is_admin ? 1 : 0) - (a.is_admin ? 1 : 0) || byName(a, b));
 
         if (!rows.length) {
             host.innerHTML = '<div class="tt-empty"><i class="fa-regular fa-user"></i><p>没有符合条件的账号。</p></div>';
@@ -901,33 +1026,110 @@ const TT_ADMIN = (function () {
         }
 
         host.innerHTML = '<div class="tt-table-wrap"><table class="tt-table tt-admin-table">' +
-            '<thead><tr><th scope="col">用户名</th><th scope="col">显示名</th>' +
-            '<th scope="col">报名</th><th scope="col">权限</th><th scope="col">操作</th></tr></thead><tbody>' +
+            '<thead><tr><th scope="col">账号</th><th scope="col">本届报名</th>' +
+            '<th scope="col">注册</th><th scope="col">最近登录</th><th scope="col">权限</th><th scope="col">操作</th></tr></thead><tbody>' +
             rows.map(u => {
                 const self = String(u.id) === String(session.id);
-                return '<tr data-user="' + escapeHtml(u.id) + '">' +
-                    '<td class="tt-name" data-label="用户名">' + escapeHtml(u.username) +
-                    (self ? ' <span class="tt-admin-hint">（你）</span>' : '') + '</td>' +
-                    '<td data-label="显示名">' + escapeHtml(u.display_name) + '</td>' +
-                    '<td data-label="报名">' + (u.entries || 0) + '</td>' +
+                const info = u.info;
+                const open = String(state.openUser || '') === String(u.id);
+                const signup = info.singles
+                    ? '<span class="tt-type-pill">单打</span>' : '';
+                const teamBit = info.teamEntry
+                    ? '<span class="tt-admin-team-chip">' + escapeHtml(info.teamName || '团体') +
+                      (info.captain ? '<em>队长</em>' : '') + '</span>'
+                    : '';
+                const joinCell = (signup || teamBit)
+                    ? signup + teamBit
+                    : '<span class="tt-admin-hint">本届未报名</span>';
+                return '<tr data-user="' + escapeHtml(u.id) + '" class="tt-admin-user-row' + (open ? ' is-open' : '') + '">' +
+                    '<td class="tt-name" data-label="账号"><strong>' + escapeHtml(u.username) + '</strong>' +
+                    (self ? ' <span class="tt-admin-hint">（你）</span>' : '') +
+                    '<span class="tt-admin-user-sub">' + escapeHtml(u.display_name || '') + '</span></td>' +
+                    '<td data-label="本届报名">' + joinCell + '</td>' +
+                    '<td data-label="注册">' + escapeHtml(fmtDay(u.created_at) || '—') + '</td>' +
+                    '<td data-label="最近登录">' + escapeHtml(fmtDayTime(u.last_sign_in_at) || '—') + '</td>' +
                     '<td data-label="权限">' + (u.is_admin
                         ? '<span class="tt-admin-state is-on">管理员</span>'
                         : '<span class="tt-admin-state is-off">普通账号</span>') + '</td>' +
                     '<td data-label="操作"><div class="tt-admin-actions">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-user-toggle="' + escapeHtml(u.id) + '">' +
+                    (open ? '收起' : '详情') + '</button>' +
                     (u.is_admin
                         ? '<button type="button" class="btn btn-secondary btn-sm' + (self ? ' is-disabled' : ' is-danger') +
                           '" data-user-act="demote"' + (self ? ' disabled title="不能撤销自己"' : '') + '>撤销</button>'
                         : '<button type="button" class="btn btn-secondary btn-sm" data-user-act="promote">设为管理员</button>') +
-                    '</div></td>' +
-                    '</tr>';
+                    '</div></td></tr>' +
+                    '<tr class="tt-admin-user-detail' + (open ? ' is-open' : '') + '" data-detail="' + escapeHtml(u.id) + '">' +
+                    '<td colspan="6">' + userDetailHtml(u, info) + '</td></tr>';
             }).join('') + '</tbody></table></div>';
 
-        host.querySelectorAll('[data-user]').forEach(tr => {
-            const id = tr.getAttribute('data-user');
-            tr.querySelectorAll('[data-user-act]').forEach(btn => {
-                btn.addEventListener('click', () => userAction(btn, id, btn.getAttribute('data-user-act') === 'promote'));
+        host.querySelectorAll('[data-user-toggle]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-user-toggle');
+                state.openUser = String(state.openUser || '') === String(id) ? '' : id;
+                renderUsers();
             });
         });
+
+        host.querySelectorAll('[data-rename-save]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-rename-save');
+                const input = host.querySelector('[data-rename-input="' + id + '"]');
+                renameUser(btn, id, input);
+            });
+        });
+
+        host.querySelectorAll('[data-user-act]').forEach(btn => {
+            const id = btn.getAttribute('data-user');
+            const tr = btn.closest('tr');
+            const uid = (tr && tr.getAttribute('data-user')) || '';
+            btn.addEventListener('click', () => userAction(btn, uid, btn.getAttribute('data-user-act') === 'promote'));
+        });
+    }
+
+    /** 展开行：改显示名 + 本届每一条报名（含项目、队伍、来源、状态、时间） */
+    function userDetailHtml(u, info) {
+        const list = info.entries.length
+            ? '<ul class="tt-admin-user-entries">' + info.entries.map(e =>
+                '<li>' +
+                '<span class="tt-type-pill">' + escapeHtml(ttEventLabel(e.event)) + '</span>' +
+                '<span>' + escapeHtml(e.real_name) + ' · ' + escapeHtml([e.grade, e.class_name].filter(Boolean).join(' ')) + '</span>' +
+                (e.event === 'team' ? '<span class="tt-admin-hint">' + escapeHtml(info.teamName || '未编队') + '</span>' : '') +
+                '<span class="tt-admin-hint">' + escapeHtml(e.source === 'committee' ? '组委会代报' : '本人报名') + '</span>' +
+                '<span class="tt-admin-hint">' + escapeHtml(e.status === 'confirmed' ? '有效' : '已移除') + '</span>' +
+                '<span class="tt-admin-hint">' + escapeHtml(fmtDay(e.created_at)) + '</span>' +
+                '</li>').join('') + '</ul>'
+            : '<p class="tt-admin-hint">本届还没有报名。</p>';
+        return '<div class="tt-admin-user-detail-inner">' +
+            '<div class="tt-admin-inline-pair">' +
+            '<label class="tt-admin-inline-label">显示名' +
+            '<input class="tt-admin-inline" type="text" maxlength="24" data-rename-input="' + escapeHtml(u.id) + '" value="' + escapeHtml(u.display_name || '') + '">' +
+            '</label>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-rename-save="' + escapeHtml(u.id) + '">保存显示名</button>' +
+            '</div>' +
+            '<p class="tt-admin-hint">最近登录：' + escapeHtml(fmtDayTime(u.last_sign_in_at) || '没有记录') +
+            ' · 累计有效报名 ' + (u.entries || 0) + ' 条</p>' +
+            '<h4 class="tt-admin-user-detail-title">本届报名</h4>' +
+            list +
+            '</div>';
+    }
+
+    async function renameUser(btn, id, input) {
+        if (!input || btn.disabled) return;
+        const name = input.value.trim();
+        if (!name || name.length > 24) {
+            input.classList.add('is-invalid');
+            setMsg('显示名需要 1–24 个字符。', 'error');
+            input.focus();
+            return;
+        }
+        input.classList.remove('is-invalid');
+        busy(btn, true, '保存中…');
+        const res = await callPlain('admin_update_user', { p_user: id, p_display_name: name });
+        busy(btn, false);
+        if (!res.ok) { setMsg(msg(res.code), 'error'); return; }
+        setMsg('显示名已更新。', 'ok');
+        await reload();
     }
 
     /** 危险操作统一用两步确认：第一次点变文案，5 秒内再点才真的执行 */
@@ -1210,8 +1412,11 @@ const TT_ADMIN = (function () {
         bind('adminTeamFilter', 'teams', renderTeams);
         bind('adminUserFilter', 'users', renderUsers);
 
-        const oa = document.getElementById('adminOnlyAdmins');
-        if (oa) oa.addEventListener('change', () => { state.filters.onlyAdmins = oa.checked; renderUsers(); });
+        const sort = document.getElementById('adminUserSort');
+        if (sort) sort.addEventListener('change', () => {
+            state.filters.userSort = sort.value;
+            renderUsers();
+        });
 
         const refresh = document.getElementById('adminRefresh');
         if (refresh) {
@@ -1360,6 +1565,9 @@ const TT_ADMIN = (function () {
 
         const exportBtn = document.getElementById('adminExport');
         if (exportBtn) exportBtn.addEventListener('click', () => exportCsv(exportBtn));
+
+        const exportUsersBtn = document.getElementById('adminUserExport');
+        if (exportUsersBtn) exportUsersBtn.addEventListener('click', () => exportUsers(exportUsersBtn));
 
         await reload();
         if (!state.seasons.length && state.caps && !state.caps.seasonsTable) {

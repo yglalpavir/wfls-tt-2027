@@ -695,6 +695,74 @@
 }
 .tt-note-box strong { color: var(--text-primary); }
 
+/* ---------- 报名：我的队伍 / 账号设置 ---------- */
+
+.tt-team-box strong { font-size: 0.98rem; }
+.tt-team-tag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--primary-blue);
+    color: #fff;
+    font-size: 0.66rem;
+    font-weight: 700;
+    vertical-align: 2px;
+}
+.tt-team-count { float: right; font-size: 0.76rem; font-weight: 600; color: var(--text-muted); }
+.tt-invite-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0 2px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-white);
+}
+.dark-mode .tt-invite-line { background: var(--bg-light); }
+.tt-invite-line code {
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--primary-blue);
+}
+.tt-invite-line .tt-form-hint { flex: 1 1 100%; margin: 0; }
+.tt-team-members { list-style: none; margin: 10px 0 0; padding: 0; }
+.tt-team-members li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: 0.85rem;
+}
+.tt-team-members li + li { border-top: 1px dashed var(--border-color); }
+.tt-team-member-name { font-weight: 600; color: var(--text-primary); }
+.tt-team-member-name em {
+    font-style: normal;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--primary-pale);
+    color: var(--primary-blue);
+    font-size: 0.64rem;
+    font-weight: 700;
+}
+.tt-team-member-meta { flex: 1 1 auto; font-size: 0.76rem; color: var(--text-muted); }
+.tt-signed-in-box strong { color: var(--text-primary); }
+.tt-signed-in-box code {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--bg-white);
+    border: 1px solid var(--border-color);
+    font-size: 0.8rem;
+}
+.tt-account-card { margin: 14px 0 0; }
+.tt-account-card .tt-form-row { margin-bottom: 12px; }
+.tt-account-inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tt-account-inline input { flex: 1 1 180px; min-width: 0; }
+
 /* ---------- 更新提示 toast ---------- */
 
 .tt-toast {
@@ -1696,6 +1764,63 @@
 .tt-admin-inline-pair { display: flex; gap: 6px; }
 .tt-admin-inline-pair .tt-admin-inline { flex: 1 1 0; min-width: 0; }
 
+/* ---------- 账号管理 ---------- */
+
+.tt-admin-select {
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--bg-white);
+    font-family: inherit;
+    font-size: 0.84rem;
+    color: var(--text-primary);
+}
+.tt-admin-user-sub { display: block; margin-top: 2px; font-size: 0.74rem; color: var(--text-muted); }
+.tt-admin-team-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--primary-pale);
+    color: var(--primary-blue);
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+.tt-admin-team-chip em {
+    font-style: normal;
+    font-size: 0.64rem;
+    padding: 0 4px;
+    border-radius: 6px;
+    background: var(--primary-blue);
+    color: #fff;
+}
+.tt-admin-user-detail { display: none; }
+.tt-admin-user-detail.is-open { display: table-row; }
+.tt-admin-user-detail > td { padding: 0; background: var(--bg-lighter); }
+.tt-admin-user-detail-inner { padding: 14px 16px; border-top: 1px dashed var(--border-color); }
+.tt-admin-user-detail-inner .tt-admin-inline-pair { align-items: flex-end; }
+.tt-admin-inline-label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+.tt-admin-user-detail-title { margin: 12px 0 6px; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+.tt-admin-user-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tt-admin-user-entries li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
 /* ---------- 表单（控制台里更紧凑） ---------- */
 
 .tt-form-card.tt-form-card-flat {
@@ -1972,6 +2097,37 @@
     .tt-admin-inline-pair { flex-direction: column; }
     .tt-admin-season { padding: 12px; }
     .tt-admin-season .tt-admin-actions .btn { flex: 1 1 44%; min-height: 40px; justify-content: center; }
+
+    /* 账号列表：一条账号一块，注册 / 登录 / 权限排成小字行 */
+    .tt-admin-select { flex: 1 1 100%; min-height: 44px; font-size: 16px; }
+    .tt-admin-table.tt-table tr.tt-admin-user-row { display: block; padding: 12px; }
+    .tt-admin-table.tt-table tr.tt-admin-user-row td { display: block; padding: 0; margin: 0; }
+    .tt-admin-table.tt-table tr.tt-admin-user-row td.tt-name { margin-bottom: 4px; }
+    .tt-admin-table.tt-table tr.tt-admin-user-row td[data-label="本届报名"] { margin-bottom: 6px; }
+    .tt-admin-table.tt-table tr.tt-admin-user-row td[data-label="注册"],
+    .tt-admin-table.tt-table tr.tt-admin-user-row td[data-label="最近登录"],
+    .tt-admin-table.tt-table tr.tt-admin-user-row td[data-label="权限"] {
+        display: inline-block;
+        margin: 0 12px 0 0;
+        font-size: 0.76rem;
+        color: var(--text-muted);
+    }
+    .tt-admin-table.tt-table tr.tt-admin-user-row td[data-label="注册"]::before,
+    .tt-admin-table.tt-table tr.tt-admin-user-row td[data-label="最近登录"]::before {
+        content: attr(data-label) "：";
+    }
+    .tt-admin-table.tt-table tr.tt-admin-user-row td[data-label="操作"] { margin-top: 8px; }
+    .tt-admin-table.tt-table tr.tt-admin-user-detail { display: none; }
+    .tt-admin-table.tt-table tr.tt-admin-user-detail.is-open { display: block; }
+    .tt-admin-table.tt-table tr.tt-admin-user-detail > td { padding: 0; }
+    .tt-admin-user-detail-inner { padding: 12px; }
+    .tt-admin-user-entries li { font-size: 0.78rem; }
+
+    /* 报名页：队伍卡片与账号设置按钮撑满一行 */
+    .tt-team-members li { flex-wrap: wrap; }
+    .tt-invite-line .btn { flex: 1 1 100%; min-height: 44px; }
+    .tt-account-inline input { flex: 1 1 100%; min-height: 44px; font-size: 16px; }
+    .tt-account-inline .btn { flex: 1 1 100%; min-height: 44px; }
 }
 
 /* ---------- 抽屉里的控制台入口 ---------- */

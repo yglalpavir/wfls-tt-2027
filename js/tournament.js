@@ -22,6 +22,7 @@ const TT = {
         standings: null,
         draws: null,
         entrants: null,
+        live: null,
         committee: null,
         news: null,
         today: null,
@@ -543,9 +544,68 @@ function ttRenderResults(host, opts) {
     }).join('');
 }
 
+/* ---------------- 实时名单（在线报名后立刻可见） ---------------- */
+
+function ttLiveBlocksPresent() {
+    return !!(document.querySelector('[data-tt="entrants"]') || document.querySelector('[data-tt="teams"]'));
+}
+
+/**
+ * 拉一份数据库里的当前名单。
+ * 线上的报名（尤其是刚建好的队伍）不会等组委会重新导出快照，这里直接读库；
+ * 取不到就保持 null，页面安静地退回快照，不显示技术错误。
+ */
+async function ttLoadLive() {
+    if (!ttLiveBlocksPresent()) { return; }
+    if (!window.TT_AUTH || typeof TT_AUTH.ready !== 'function' || !TT_AUTH.ready()) {
+        TT.state.live = null;
+        return;
+    }
+    const season = (typeof ttCurrentSeason === 'function') ? ttCurrentSeason() : '';
+    try {
+        const [entries, teams] = await Promise.all([
+            TT_AUTH.fetchEntries({ season }),
+            TT_AUTH.fetchTeams({ season })
+        ]);
+        if (!entries || !entries.length) { TT.state.live = null; return; }
+        TT.state.live = { season, entries, teams: teams || [] };
+    } catch (e) {
+        TT.state.live = null;
+    }
+}
+
+/** 统一成报名表 / 队伍卡能吃的行；实时数据优先，快照兜底 */
+function ttEntryRows() {
+    const data = TT.state.entrants;
+    const staticRows = ((data && data.entries) || []).filter(e => e.visible !== false);
+    const live = TT.state.live;
+    const season = (typeof ttCurrentSeason === 'function') ? ttCurrentSeason() : '';
+    if (!live || (live.season && live.season !== season)) return { rows: staticRows, live: false };
+    const byTeam = {};
+    (live.teams || []).forEach(t => { byTeam[t.id] = t; });
+    const rows = (live.entries || []).map(e => {
+        const t = e.team_id ? byTeam[e.team_id] : null;
+        return {
+            id: e.id,
+            realName: e.real_name,
+            grade: e.grade,
+            className: e.class_name,
+            event: e.event,
+            teamId: e.team_id || null,
+            teamName: t ? t.name : '',
+            clubUid: e.club_uid || null,
+            source: e.source,
+            userId: e.user_id || null,
+            captainId: t ? t.captain_id : null
+        };
+    });
+    return { rows, live: true };
+}
+
 function ttRenderEntrants(host, opts) {
     const data = TT.state.entrants;
-    const rows = ((data && data.entries) || []).filter(e => e.visible !== false);
+    const pick = ttEntryRows();
+    const rows = pick.rows;
     const event = (opts && opts.event) || '';
     const list = rows.filter(e => !event || e.event === event)
         .slice().sort((a, b) => (a.seed || 999) - (b.seed || 999) || String(a.realName).localeCompare(String(b.realName)));
@@ -555,8 +615,9 @@ function ttRenderEntrants(host, opts) {
         return;
     }
     const linked = list.filter(e => e.clubUid).length;
-    const exportNote = (data && data.exportedAt)
-        ? '名单快照：' + formatDate(data.exportedAt) : '';
+    const stamp = pick.live
+        ? '名单实时更新'
+        : ((data && data.exportedAt) ? '名单快照：' + formatDate(data.exportedAt) : '');
     // 只有真的有班级/队伍数据时才渲染那两列（归档数据里它们为空）
     const hasClass = list.some(e => e.className && e.className !== '—');
     const hasTeam = list.some(e => e.teamName);
@@ -578,14 +639,15 @@ function ttRenderEntrants(host, opts) {
             '</tr>').join('') +
         '</tbody></table></div>' +
         '<p class="tt-table-note">' +
-        (exportNote ? escapeHtml(exportNote) : '') +
-        (linked ? (exportNote ? ' · ' : '') +
+        (stamp ? escapeHtml(stamp) : '') +
+        (linked ? (stamp ? ' · ' : '') +
             '点姓名可查看 TA 在<a href="' + safeUrl(clubRankingUrl()) + '" target="_blank" rel="noopener">社团积分榜</a>上的档案与战绩' : '') +
         '</p>';
 }
 
 function ttRenderTeams(host) {
-    const rows = ((TT.state.entrants && TT.state.entrants.entries) || []).filter(e => e.event === 'team');
+    const pick = ttEntryRows();
+    const rows = pick.rows.filter(e => e.event === 'team');
     if (!rows.length) {
         host.innerHTML = '<div class="tt-empty"><p>团队报名还没有开始。</p></div>';
         return;
@@ -596,14 +658,27 @@ function ttRenderTeams(host) {
         if (!byTeam[key]) byTeam[key] = { name: e.teamName || '未命名队伍', members: [] };
         byTeam[key].members.push(e);
     });
-    host.innerHTML = '<div class="tt-team-grid">' + Object.keys(byTeam).map(k => {
-        const t = byTeam[k];
-        return '<div class="tt-team-card">' +
-            '<h4>' + escapeHtml(t.name) + '</h4>' +
-            '<ul>' + t.members.map(m => '<li><span class="tt-team-name">' + playerNameHtml(m.realName, m.clubUid, 'tt-player-link') + '</span>' +
-                '<span class="tt-team-meta">' + escapeHtml([m.grade, m.className].filter(Boolean).join(' ')) + '</span></li>').join('') +
-            '</ul></div>';
-    }).join('') + '</div>';
+    const cards = Object.keys(byTeam).map(k => byTeam[k])
+        .sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh-Hans-CN'))
+        .map(t => {
+            // 队长排在第一位，并在名字后标出来，队员一眼能认人
+            t.members.sort((a, b) => {
+                const ca = a.captainId && String(a.userId) === String(a.captainId) ? 0 : 1;
+                const cb = b.captainId && String(b.userId) === String(b.captainId) ? 0 : 1;
+                return ca - cb;
+            });
+            return '<div class="tt-team-card">' +
+                '<h4>' + escapeHtml(t.name) + '</h4>' +
+                '<ul>' + t.members.map(m => {
+                    const isCap = m.captainId && String(m.userId) === String(m.captainId);
+                    return '<li><span class="tt-team-name">' + playerNameHtml(m.realName, m.clubUid, 'tt-player-link') +
+                        (isCap ? '<em class="tt-team-cap">队长</em>' : '') + '</span>' +
+                        '<span class="tt-team-meta">' + escapeHtml([m.grade, m.className].filter(Boolean).join(' ')) + '</span></li>';
+                }).join('') +
+                '</ul></div>';
+        }).join('');
+    host.innerHTML = '<div class="tt-team-grid">' + cards + '</div>' +
+        (pick.live ? '<p class="tt-table-note">名单实时更新</p>' : '');
 }
 
 function ttRenderCommittee(host) {
@@ -767,10 +842,13 @@ function ttMountBlocks() {
 
 async function ttRefresh() {
     await ttLoadCore({ noStore: true });
+    await ttLoadLive();
+    const live = TT.state.live;
     const sig = JSON.stringify({
         r: ttResults().length,
         s: ttMatches().map(m => m.status || '').join(''),
-        n: (TT.state.news || []).length
+        n: (TT.state.news || []).length,
+        lv: live ? (live.entries.length + ':' + (live.teams || []).map(t => t.name).join(',')) : ''
     });
     if (TT._lastSignature.core === sig) return;
     const first = TT._lastSignature.core === undefined;
@@ -800,12 +878,15 @@ function ttShowUpdateToast() {
 
 async function ttBoot() {
     await ttLoadCore();
+    await ttLoadLive();
     ttApplyCopy();
     ttMountBlocks();
+    const live = TT.state.live;
     TT._lastSignature.core = JSON.stringify({
         r: ttResults().length,
         s: ttMatches().map(m => m.status || '').join(''),
-        n: (TT.state.news || []).length
+        n: (TT.state.news || []).length,
+        lv: live ? (live.entries.length + ':' + (live.teams || []).map(t => t.name).join(',')) : ''
     });
     ttBindExpand(document);
     if (TT._pollTimer && TT._pollTimer > 0) setInterval(ttRefresh, TT._pollTimer);

@@ -184,19 +184,25 @@
                             <div class="tt-block">
                                 <div class="tt-block-head">
                                     <h2>账号与权限</h2>
-                                    <p>管理员可以代报与改名单；撤销后对方刷新页面即生效</p>
+                                    <p>看谁报了名、谁是队长、谁还没动作；改显示名或调整管理员权限，对方刷新页面即生效</p>
                                 </div>
+                                <div class="tt-admin-metrics" id="adminUserSummary"></div>
                                 <div class="tt-admin-toolbar">
                                     <div class="tt-admin-search">
                                         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                                         <input type="search" id="adminUserFilter" placeholder="按用户名 / 显示名筛选" autocomplete="off" aria-label="筛选账号">
                                     </div>
-                                    <div class="tt-admin-switch">
-                                        <label for="adminOnlyAdmins">
-                                            <input type="checkbox" id="adminOnlyAdmins"> 只看管理员
-                                        </label>
-                                    </div>
+                                    <select class="tt-admin-select" id="adminUserSort" aria-label="账号排序">
+                                        <option value="role">管理员优先</option>
+                                        <option value="recent">最近登录</option>
+                                        <option value="entries">报名最多</option>
+                                        <option value="name">用户名</option>
+                                    </select>
+                                    <button type="button" class="btn btn-secondary" id="adminUserExport">
+                                        <i class="fa-solid fa-file-csv" aria-hidden="true"></i> 导出账号 CSV
+                                    </button>
                                 </div>
+                                <div class="tt-admin-chipbar" id="adminUserFilters"></div>
                                 <div class="tt-panel glass-card"><div id="adminUsers"></div></div>
                             </div>
 

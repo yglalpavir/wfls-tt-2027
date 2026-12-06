@@ -44,7 +44,7 @@ expected_funcs(name) as (
            ('committee_update_entry'), ('committee_restore_entry'), ('committee_update_team'),
            ('admin_list_users'), ('admin_set_admin'), ('admin_list_seasons'),
            ('admin_upsert_season'), ('admin_set_active_season'), ('admin_set_account_mode'),
-           ('admin_clear_season'),
+           ('admin_clear_season'), ('update_my_display_name'), ('admin_update_user'),
            ('account_mode'), ('active_season'), ('norm_season'), ('season_is_open'),
            ('season_is_locked'), ('is_admin'), ('handle_new_user'), ('guard_profile_columns')
 ),

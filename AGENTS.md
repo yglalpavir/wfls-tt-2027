@@ -48,7 +48,8 @@ python tools/record_result.py <场次号> <胜者> 3-0 --season 2026  # 指定�
 - **前端不重算**：积分表与晋级图全部读 `standings.json` / `draws.json`，排序与晋级规则只在 `tools/build_derived.py` 里实现一次
 - **对阵表查看器**：`js/draws-core.js` + `js/draws-viewer.js` 从主站整文件拷贝，同步约定见 `docs/tech/draws-sync.md`。容器必须有确定高度（`tournament.css` 的 `.tt-draw-box`），否则视口 `calc(100% - 56px)` 会塌
 - **账号**：`js/auth.js` 封装 Supabase Auth（用户名映射为 `<username>@players.wfls-tt-2027.invalid`）；未配置 `SUPABASE_URL` / `SUPABASE_ANON_KEY` 时整站降级为只读，报名页提示走 QQ 群代报。写库一律走 `seasonRpc()`，它会自动补上 `p_season`
-- **权限**：所有写操作走 `supabase/schema.sql` 里的 `security definer` 函数，前端只持 anon key，表只开放 `select`。普通报名用 `enroll_singles` / `create_team` / `join_team` / `complete_team_entry` / `leave_team` / `remove_member` / `withdraw_singles`；组委会用 `committee_*` 与 `admin_*`（两者都先判 `is_admin()`）
+- **权限**：所有写操作走 `supabase/schema.sql` 里的 `security definer` 函数，前端只持 anon key，表只开放 `select`。普通报名用 `enroll_singles` / `create_team` / `join_team` / `complete_team_entry` / `leave_team` / `remove_member` / `withdraw_singles`，账号自助用 `update_my_display_name`；组委会用 `committee_*` 与 `admin_*`（两者都先判 `is_admin()`）。
+  `create_team` 建队时**同时写入队长本人的团体报名**（`event='team'`），否则队长会被当成还没报名；改它要连带 `complete_team_entry` 的重复身份校验一起看
 - **赛季隔离**：`entries` / `teams` 都有 `season` 列，函数默认取 `norm_season(p_season)` → `active_season()`。任何新加的写函数都必须带赛季参数并调 `season_is_open` / `season_is_locked`，否则会跨届串数据
 - **控制台**：`admin.html` + `js/admin.js`，六个分区（概览 / 报名名单 / 队伍 / 账号与权限 / 赛季 / 连接自检）。
   左栏是固定的「当前届次 + 分区导航」（sticky），右栏只放当前分区内容；≤900px 左栏折叠成顶部横向标签条。

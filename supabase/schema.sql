@@ -237,24 +237,48 @@ begin
     return jsonb_build_object('ok', true, 'id', v_id, 'season', v_season);
 end $$;
 
-create or replace function public.create_team(p_name text, p_season text default null) returns jsonb
+-- 旧的两参数版本（只建队伍、不写队长）必须清掉，否则重跑脚本会留下两个同名重载。
+drop function if exists public.create_team(text, text);
+
+-- 建队 = 建队伍 + 队长本人入队，两件事必须一起成功。
+-- 早先只建了 teams 行，队长在 entries 里没有记录，页面于是认为「你还没报名团体」，
+-- 队伍也显示成 0 人。这里把队长信息一并收下并写 entries，才是完整的一次报名。
+create or replace function public.create_team(
+    p_name text, p_season text default null,
+    p_real_name text default null, p_grade text default null, p_class_name text default null,
+    p_club_uid integer default null
+) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_uid uuid := auth.uid();
     v_season text := public.norm_season(p_season);
+    v_name text := trim(coalesce(p_name, ''));
+    v_real text := trim(coalesce(p_real_name, ''));
+    v_grade text := trim(coalesce(p_grade, ''));
+    v_class text := trim(coalesce(p_class_name, ''));
     v_code text;
     v_id uuid;
+    v_entry uuid;
 begin
     if v_uid is null then return jsonb_build_object('ok', false, 'code', 'not_signed_in'); end if;
     if public.season_is_locked(v_season) then return jsonb_build_object('ok', false, 'code', 'season_closed'); end if;
     if not public.season_is_open(v_season) then return jsonb_build_object('ok', false, 'code', 'enroll_closed'); end if;
-    if coalesce(trim(p_name), '') = '' then return jsonb_build_object('ok', false, 'code', 'incomplete'); end if;
+    if v_name = '' or v_real = '' or v_grade = '' or v_class = '' then
+        return jsonb_build_object('ok', false, 'code', 'incomplete');
+    end if;
     if exists (select 1 from public.entries
                 where season = v_season and event = 'team' and status = 'confirmed' and user_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'already_in_team');
     end if;
+    if public.account_mode() = 'public' and exists (
+        select 1 from public.entries
+         where season = v_season and event = 'team' and status = 'confirmed'
+           and real_name = v_real and grade = v_grade and class_name = v_class
+    ) then
+        return jsonb_build_object('ok', false, 'code', 'duplicate_name');
+    end if;
     if exists (select 1 from public.teams
-                where season = v_season and lower(name) = lower(trim(p_name)) and status <> 'dissolved') then
+                where season = v_season and lower(name) = lower(v_name) and status <> 'dissolved') then
         return jsonb_build_object('ok', false, 'code', 'name_taken');
     end if;
 
@@ -265,10 +289,15 @@ begin
     end loop;
 
     insert into public.teams (season, name, captain_id, invite_code)
-    values (v_season, trim(p_name), v_uid, v_code)
+    values (v_season, v_name, v_uid, v_code)
     returning id into v_id;
 
-    return jsonb_build_object('ok', true, 'team_id', v_id, 'invite_code', v_code, 'season', v_season);
+    insert into public.entries (season, user_id, source, event, real_name, grade, class_name, club_uid, team_id)
+    values (v_season, v_uid, 'self', 'team', v_real, v_grade, v_class, p_club_uid, v_id)
+    returning id into v_entry;
+
+    return jsonb_build_object('ok', true, 'team_id', v_id, 'invite_code', v_code,
+                              'entry_id', v_entry, 'season', v_season);
 end $$;
 
 create or replace function public.join_team(p_code text, p_season text default null) returns jsonb
@@ -293,14 +322,6 @@ begin
     if exists (select 1 from public.entries
                 where season = v_season and event = 'team' and status = 'confirmed' and user_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'already_in_team');
-    end if;
-    if public.account_mode() = 'public' and exists (
-        select 1 from public.entries
-         where event = 'team' and status = 'confirmed'
-           and team_id = v_team.id
-           and real_name = coalesce((select display_name from public.profiles where id = v_uid), '')
-    ) then
-        return jsonb_build_object('ok', false, 'code', 'duplicate_name');
     end if;
 
     return jsonb_build_object('ok', true, 'team_id', v_team.id, 'team_name', v_team.name);
@@ -332,6 +353,19 @@ begin
     if exists (select 1 from public.entries
                 where season = v_season and event = 'team' and status = 'confirmed' and user_id = v_uid) then
         return jsonb_build_object('ok', false, 'code', 'already_in_team');
+    end if;
+    if trim(coalesce(p_real_name, '')) = '' or trim(coalesce(p_grade, '')) = ''
+       or trim(coalesce(p_class_name, '')) = '' then
+        return jsonb_build_object('ok', false, 'code', 'incomplete');
+    end if;
+    if public.account_mode() = 'public' and exists (
+        select 1 from public.entries
+         where season = v_season and event = 'team' and status = 'confirmed'
+           and real_name = trim(coalesce(p_real_name, ''))
+           and grade = trim(coalesce(p_grade, ''))
+           and class_name = trim(coalesce(p_class_name, ''))
+    ) then
+        return jsonb_build_object('ok', false, 'code', 'duplicate_name');
     end if;
 
     insert into public.entries (season, user_id, source, event, real_name, grade, class_name, club_uid, team_id)
@@ -523,7 +557,8 @@ begin
     return jsonb_build_object('ok', true);
 end $$;
 
--- 管理员账号一览（带各自的报名数，控制台用来认人）
+-- 管理员账号一览（带各自的报名数与最近登录时间，控制台用来认人）
+-- 最近登录时间取自 auth.users；用 to_jsonb 读，避免宿主库版本没有该列时整条查询失败。
 create or replace function public.admin_list_users() returns jsonb
 language sql stable security definer set search_path = public as $$
     select case when not public.is_admin() then jsonb_build_object('ok', false, 'code', 'not_admin')
@@ -536,6 +571,8 @@ language sql stable security definer set search_path = public as $$
                        'display_name', p.display_name,
                        'is_admin', p.is_admin,
                        'created_at', p.created_at,
+                       'last_sign_in_at', (select to_jsonb(u) ->> 'last_sign_in_at'
+                                             from auth.users u where u.id = p.id),
                        'entries', (select count(*) from public.entries e
                                     where e.user_id = p.id and e.status = 'confirmed')
                    ) as row
@@ -562,6 +599,54 @@ begin
         end if;
     end if;
     update public.profiles set is_admin = p_admin where id = p_user;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 本人改显示名（登录后自助）。显示名只影响页面上的称呼，不动用户名，也不会影响登录。
+create or replace function public.update_my_display_name(p_display_name text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_uid uuid := auth.uid();
+    v_name text := trim(coalesce(p_display_name, ''));
+begin
+    if v_uid is null then return jsonb_build_object('ok', false, 'code', 'not_signed_in'); end if;
+    if char_length(v_name) < 1 or char_length(v_name) > 24 then
+        return jsonb_build_object('ok', false, 'code', 'incomplete');
+    end if;
+    update public.profiles set display_name = v_name where id = v_uid;
+    if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    -- 同步 auth.users 的元数据，下次登录时显示名不会退回旧值；宿主库结构不同就跳过。
+    begin
+        update auth.users
+           set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb)
+                                    || jsonb_build_object('display_name', v_name)
+         where id = v_uid;
+    exception when others then null;
+    end;
+    return jsonb_build_object('ok', true, 'display_name', v_name);
+end $$;
+
+-- 管理员改任意账号的显示名（账号管理里的「改名」）
+create or replace function public.admin_update_user(p_user uuid, p_display_name text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_name text := trim(coalesce(p_display_name, ''));
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if p_user is null or not exists (select 1 from public.profiles where id = p_user) then
+        return jsonb_build_object('ok', false, 'code', 'not_found');
+    end if;
+    if char_length(v_name) < 1 or char_length(v_name) > 24 then
+        return jsonb_build_object('ok', false, 'code', 'incomplete');
+    end if;
+    update public.profiles set display_name = v_name where id = p_user;
+    begin
+        update auth.users
+           set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb)
+                                    || jsonb_build_object('display_name', v_name)
+         where id = p_user;
+    exception when others then null;
+    end;
     return jsonb_build_object('ok', true);
 end $$;
 
@@ -729,7 +814,7 @@ create policy teams_read on public.teams for select using (true);
 -- ---------- 函数执行权 ----------
 
 grant execute on function public.enroll_singles(text, text, text, integer, text) to authenticated;
-grant execute on function public.create_team(text, text) to authenticated;
+grant execute on function public.create_team(text, text, text, text, text, integer) to authenticated;
 grant execute on function public.join_team(text, text) to authenticated;
 grant execute on function public.complete_team_entry(uuid, text, text, text, integer, text) to authenticated;
 grant execute on function public.leave_team(text) to authenticated;
@@ -743,6 +828,8 @@ grant execute on function public.committee_restore_entry(uuid) to authenticated;
 grant execute on function public.committee_update_team(uuid, text, text) to authenticated;
 grant execute on function public.admin_list_users() to authenticated;
 grant execute on function public.admin_set_admin(uuid, boolean) to authenticated;
+grant execute on function public.update_my_display_name(text) to authenticated;
+grant execute on function public.admin_update_user(uuid, text) to authenticated;
 grant execute on function public.admin_list_seasons() to authenticated;
 grant execute on function public.admin_upsert_season(text, text, date, date, boolean, boolean, boolean, text) to authenticated;
 grant execute on function public.admin_set_active_season(text) to authenticated;

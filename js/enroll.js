@@ -21,6 +21,7 @@ const TT_ENROLL = (function () {
         not_captain: '只有队长可以移除队员。',
         bad_username: '用户名需要 2–24 个字符，可用中英文、数字或下划线。',
         weak_password: '密码至少 8 位。',
+        password_failed: '密码没有改成，请稍后再试。',
         bad_email: '这个邮箱格式看起来不对，也可以留空。',
         username_taken: '这个用户名已经被注册了，换一个试试。',
         rate_limit: '尝试次数有点多，请等一两分钟再试。',
@@ -408,9 +409,16 @@ const TT_ENROLL = (function () {
         const dis = open ? '' : ' disabled';
         return '<div class="tt-note-box" style="margin-bottom:18px;">' +
             '团体赛由队长建队，再把邀请码发给队友；每队 3–4 人。' +
+            '建队时同时登记队长本人，之后队友凭邀请码加入。' +
             '</div>' +
             '<div class="tt-form-row"><label for="ttTeamName">队名（队长填）</label>' +
             '<input id="ttTeamName" type="text" placeholder="例如 高二六班二队"' + dis + '></div>' +
+            '<div class="tt-form-row"><label for="ttCreateName">你的真实姓名（队长）</label>' +
+            '<input id="ttCreateName" type="text" placeholder="与学籍一致，会显示在队伍名单里" autocomplete="off"' + dis + '></div>' +
+            '<div class="tt-form-row"><label for="ttCreateGrade">年级</label>' +
+            '<select id="ttCreateGrade"' + dis + '>' + gradeOptions() + '</select></div>' +
+            '<div class="tt-form-row"><label for="ttCreateClass">班级</label>' +
+            '<input id="ttCreateClass" type="text" placeholder="例如 高二6班" autocomplete="off"' + dis + '></div>' +
             '<div class="tt-form-actions"><button type="button" class="btn btn-primary btn-sm" id="ttCreateTeam"' +
             dis + '>创建队伍</button></div>' +
             '<div class="tt-form-msg" id="ttTeamMsg"></div>' +
@@ -431,16 +439,38 @@ const TT_ENROLL = (function () {
     function renderTeamDone(entry, team, ctx, open) {
         const members = ctx.entries.filter(e => e.team_id === entry.team_id);
         const isCaptain = team && String(team.captain_id) === String(ctx.sessionId);
-        return '<div class="tt-note-box">' +
-            '<strong>' + escapeHtml(team ? team.name : '我的队伍') + '</strong>' +
-            (isCaptain ? '（你是队长）' : '') + '<br>' +
-            (team && open && isCaptain ? '邀请码 <code>' + escapeHtml(team.invite_code) + '</code>，发给队友即可加入。<br>' : '') +
-            '<ul style="margin:10px 0 0;padding-left:18px;list-style:disc;">' +
-            members.map(m => '<li>' + escapeHtml(m.real_name) + ' · ' + escapeHtml(m.grade) + ' ' + escapeHtml(m.class_name) +
-                (isCaptain && open && m.user_id !== ctx.sessionId
-                    ? ' <button type="button" class="btn btn-secondary btn-sm" data-remove-member="' + escapeHtml(m.id) + '">移除</button>' : '') +
-                '</li>').join('') +
+        const count = members.length;
+        const full = count >= 4;
+        const teamName = team ? team.name : '我的队伍';
+        let hint = '';
+        if (count < 3) hint = '还差 ' + (3 - count) + ' 人才能成队（每队 3–4 人），把邀请码发给同学吧。';
+        else if (count === 3) hint = '已够 3 人成队，还可以再加 1 人。';
+        else hint = '队伍已满 4 人。';
+        return '<div class="tt-note-box tt-team-box">' +
+            '<strong>' + escapeHtml(teamName) + '</strong>' +
+            (isCaptain ? '<span class="tt-team-tag">队长</span>' : '') +
+            '<span class="tt-team-count">' + count + ' / 4 人</span><br>' +
+            (team && open && isCaptain
+                ? '<div class="tt-invite-line">邀请码 <code>' + escapeHtml(team.invite_code) + '</code>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-copy-code="' + escapeHtml(team.invite_code) + '">复制</button>' +
+                  '<span class="tt-form-hint">发给队友，他们填这个码就能加入。</span></div>'
+                : '') +
+            '<ul class="tt-team-members">' +
+            members.map(m => {
+                const cap = team && String(m.user_id) === String(team.captain_id);
+                return '<li>' +
+                    '<span class="tt-team-member-name">' + escapeHtml(m.real_name) +
+                    (cap ? '<em>队长</em>' : '') + '</span>' +
+                    '<span class="tt-team-member-meta">' + escapeHtml(m.grade) + ' ' + escapeHtml(m.class_name) + '</span>' +
+                    (isCaptain && open && String(m.user_id) !== String(ctx.sessionId)
+                        ? '<button type="button" class="btn btn-secondary btn-sm" data-remove-member="' + escapeHtml(m.id) + '">移除</button>' : '') +
+                    '</li>';
+            }).join('') +
             '</ul>' +
+            '<p class="tt-form-hint" style="margin:8px 0 0;">' + escapeHtml(hint) + '</p>' +
+            (!team
+                ? '<div class="tt-form-msg is-error" style="margin-top:8px;">队伍信息没有读到，可能已经解散。刷新一下；仍然看不到就找组委会核对。</div>'
+                : '') +
             (open ? '<button type="button" class="btn btn-secondary btn-sm" id="ttLeaveTeam" style="margin-top:12px;">退出队伍</button>' : '') +
             '</div><div class="tt-form-msg" id="ttTeamMsg"></div>';
     }
@@ -453,14 +483,28 @@ const TT_ENROLL = (function () {
             createBtn.addEventListener('click', async () => {
                 if (createBtn.disabled) return;
                 const nameEl = host.querySelector('#ttTeamName');
+                const realEl = host.querySelector('#ttCreateName');
+                const classEl = host.querySelector('#ttCreateClass');
+                const gradeEl = host.querySelector('#ttCreateGrade');
                 const name = nameEl.value.trim();
-                if (!name) { flag(nameEl, true); setMsg(tm, '请先填队名。', 'error'); nameEl.focus(); return; }
-                flag(nameEl, false);
+                const realName = realEl.value.trim();
+                const className = classEl.value.trim();
+                flag(nameEl, !name); flag(realEl, !realName); flag(classEl, !className);
+                if (!name) { setMsg(tm, '请先填队名。', 'error'); nameEl.focus(); return; }
+                if (!realName || !className) {
+                    setMsg(tm, msg('incomplete'), 'error');
+                    (realName ? classEl : realEl).focus();
+                    return;
+                }
                 setMsg(tm, '创建中…');
                 busy(createBtn, true, '创建中…');
                 let res;
-                try { res = await TT_AUTH.seasonRpc('create_team', { p_name: name }); }
-                catch (e) { res = { ok: false, code: 'network' }; }
+                try {
+                    res = await TT_AUTH.seasonRpc('create_team', {
+                        p_name: name, p_real_name: realName,
+                        p_grade: gradeEl.value, p_class_name: className
+                    });
+                } catch (e) { res = { ok: false, code: 'network' }; }
                 busy(createBtn, false);
                 if (res.ok) { setMsg(tm, '队伍已创建，邀请码 ' + res.invite_code + '，正在刷新…', 'ok'); setTimeout(() => location.reload(), 900); }
                 else setMsg(tm, msg(res.code), 'error');
@@ -549,6 +593,31 @@ const TT_ENROLL = (function () {
                 setTimeout(() => location.reload(), 500);
             });
         });
+
+        host.querySelectorAll('[data-copy-code]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const code = btn.getAttribute('data-copy-code') || '';
+                let done = false;
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(code);
+                        done = true;
+                    }
+                } catch (e) { /* 落到下面的兜底复制 */ }
+                if (!done) {
+                    const ta = document.createElement('textarea');
+                    ta.value = code;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { done = document.execCommand('copy'); } catch (e) { /* 忽略 */ }
+                    document.body.removeChild(ta);
+                }
+                setMsg(tm, done ? '邀请码已复制：' + code : '复制没有成功，邀请码是 ' + code, done ? 'ok' : '');
+            });
+        });
     }
 
     /* ---------------- 页面挂载 ---------------- */
@@ -578,16 +647,81 @@ const TT_ENROLL = (function () {
             if (session) {
                 authOnly.innerHTML = '<div class="tt-note-box tt-signed-in-box">' +
                     '<i class="fa-solid fa-circle-user" aria-hidden="true"></i>' +
-                    '<div>已登录：<strong>' + escapeHtml(session.name || session.username) + '</strong><br>' +
+                    '<div>已登录：<strong data-account-label>' + escapeHtml(session.name || session.username) + '</strong><br>' +
+                    '用户名 <code>' + escapeHtml(session.username || '') + '</code>，显示名会出现在报名表与队伍名单里。' +
                     '可以直接去报名页报名单打或组建队伍。</div>' +
+                    '</div>' +
+                    '<div class="tt-form-card tt-account-card">' +
+                    '<div class="tt-form-row"><label for="ttAccountName">显示名</label>' +
+                    '<div class="tt-account-inline">' +
+                    '<input id="ttAccountName" type="text" maxlength="24" autocomplete="nickname" value="' + escapeHtml(session.name || session.username || '') + '">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="ttSaveName">保存</button>' +
+                    '</div>' +
+                    '<p class="tt-form-hint">1–24 个字符。改的是页面上怎么称呼你，不影响登录。</p></div>' +
+                    '<div class="tt-form-msg" id="ttAccountMsg" role="status" aria-live="polite"></div>' +
+                    '<hr style="border:none;border-top:1px dashed var(--border-color);margin:18px 0;">' +
+                    '<div class="tt-form-row"><label for="ttAccountPass">新密码</label>' +
+                    '<div class="tt-account-inline">' +
+                    '<input id="ttAccountPass" type="password" autocomplete="new-password" placeholder="至少 8 位">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="ttSavePass">改密码</button>' +
+                    '</div>' +
+                    '<p class="tt-form-hint">改完立即生效，下次登录用新密码。忘记旧密码请找组委会重置。</p></div>' +
+                    '<div class="tt-form-msg" id="ttPassMsg" role="status" aria-live="polite"></div>' +
                     '</div>' +
                     '<div class="tt-form-actions"><a class="btn btn-primary btn-sm" href="enroll.html">去报名</a>' +
                     '<button type="button" class="btn btn-secondary btn-sm" data-logout>退出登录</button></div>';
+
                 const out = authOnly.querySelector('[data-logout]');
                 if (out) out.addEventListener('click', async () => {
                     busy(out, true, '退出中…');
                     await TT_AUTH.logout();
                     location.reload();
+                });
+
+                const nameInput = authOnly.querySelector('#ttAccountName');
+                const nameBtn = authOnly.querySelector('#ttSaveName');
+                const nameMsg = authOnly.querySelector('#ttAccountMsg');
+                if (nameBtn) nameBtn.addEventListener('click', async () => {
+                    if (nameBtn.disabled) return;
+                    const name = nameInput.value.trim();
+                    flag(nameInput, !name || name.length > 24);
+                    if (!name) { setMsg(nameMsg, '显示名不能为空。', 'error'); nameInput.focus(); return; }
+                    if (name.length > 24) { setMsg(nameMsg, '显示名最多 24 个字符。', 'error'); nameInput.focus(); return; }
+                    setMsg(nameMsg, '保存中…');
+                    busy(nameBtn, true, '保存中…');
+                    let res;
+                    try { res = await TT_AUTH.updateDisplayName(name); }
+                    catch (e) { res = { ok: false, code: 'network' }; }
+                    busy(nameBtn, false);
+                    if (res.ok) {
+                        setMsg(nameMsg, '显示名已更新。', 'ok');
+                        const label = authOnly.querySelector('[data-account-label]');
+                        if (label) label.textContent = res.display_name || name;
+                    } else {
+                        setMsg(nameMsg, msg(res.code), 'error');
+                    }
+                });
+
+                const passInput = authOnly.querySelector('#ttAccountPass');
+                const passBtn = authOnly.querySelector('#ttSavePass');
+                const passMsg = authOnly.querySelector('#ttPassMsg');
+                if (passBtn) passBtn.addEventListener('click', async () => {
+                    if (passBtn.disabled) return;
+                    const pass = passInput.value;
+                    flag(passInput, pass.length < 8);
+                    if (pass.length < 8) { setMsg(passMsg, msg('weak_password'), 'error'); passInput.focus(); return; }
+                    setMsg(passMsg, '提交中…');
+                    busy(passBtn, true, '提交中…');
+                    let res;
+                    try { res = await TT_AUTH.changePassword(pass); }
+                    catch (e) { res = { ok: false, code: 'network' }; }
+                    busy(passBtn, false);
+                    if (res.ok) {
+                        passInput.value = '';
+                        setMsg(passMsg, '密码已经改好，下次登录用新密码。', 'ok');
+                    } else {
+                        setMsg(passMsg, msg(res.code), 'error');
+                    }
                 });
             } else {
                 renderAuth(authOnly);

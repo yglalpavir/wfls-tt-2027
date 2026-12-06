@@ -452,11 +452,11 @@ const TT_AUTH = (function () {
         const se = (opts && opts.season) || season();
         return selectRows(
             c => c.from('entries')
-                .select('id,season,user_id,source,event,real_name,grade,class_name,team_id,status,created_at')
+                .select('id,season,user_id,source,event,real_name,grade,class_name,club_uid,team_id,status,created_at')
                 .eq('season', se).eq('status', 'confirmed')
                 .order('created_at', { ascending: true }),
             c => c.from('entries')
-                .select('id,user_id,source,event,real_name,grade,class_name,team_id,status,created_at')
+                .select('id,user_id,source,event,real_name,grade,class_name,club_uid,team_id,status,created_at')
                 .eq('status', 'confirmed')
                 .order('created_at', { ascending: true }),
             se);
@@ -479,11 +479,11 @@ const TT_AUTH = (function () {
         const se = seasonId || season();
         return selectRows(
             c => c.from('entries')
-                .select('id,season,user_id,source,event,real_name,grade,class_name,team_id,status,created_at,withdrawn_at')
+                .select('id,season,user_id,source,event,real_name,grade,class_name,club_uid,team_id,status,created_at,withdrawn_at')
                 .eq('season', se)
                 .order('created_at', { ascending: true }),
             c => c.from('entries')
-                .select('id,user_id,source,event,real_name,grade,class_name,team_id,status,created_at,withdrawn_at')
+                .select('id,user_id,source,event,real_name,grade,class_name,club_uid,team_id,status,created_at,withdrawn_at')
                 .order('created_at', { ascending: true }),
             se);
     }
@@ -516,6 +516,49 @@ const TT_AUTH = (function () {
         }
     }
 
+    /**
+     * 改显示名：页面上的称呼由 profiles.display_name 决定。
+     * 数据库函数是权威来源；auth.updateUser 只是顺手同步元数据，失败也不影响结果。
+     */
+    async function updateDisplayName(displayName) {
+        const name = String(displayName == null ? '' : displayName).trim();
+        if (name.length < 1 || name.length > 24) return { ok: false, code: 'incomplete' };
+        const res = await rpc('update_my_display_name', { p_display_name: name });
+        if (!res || !res.ok) return res || { ok: false, code: 'network' };
+        try {
+            const c = await getClient();
+            if (c && c.auth && typeof c.auth.updateUser === 'function') {
+                await c.auth.updateUser({ data: { display_name: name } });
+            }
+        } catch (e) { /* 元数据同步失败不影响改名本身 */ }
+        const s = getSession();
+        if (s) {
+            s.name = name;
+            safeStorage.setJSON(SESSION_KEY + '-profile', s);
+            if (typeof setNavAccount === 'function') setNavAccount(s);
+        }
+        return { ok: true, display_name: name };
+    }
+
+    /** 改密码（登录后自助）。Supabase Auth 直接处理，不需要走 RPC。 */
+    async function changePassword(password) {
+        const pass = String(password == null ? '' : password);
+        if (pass.length < 8) return { ok: false, code: 'weak_password' };
+        let c = null;
+        try { c = await getClient(); } catch (e) { return { ok: false, code: 'sdk_offline' }; }
+        if (!c) return { ok: false, code: 'offline' };
+        try {
+            const { error } = await c.auth.updateUser({ password: pass });
+            if (!error) return { ok: true };
+            const m = String(error.message || error);
+            if (/weak|at least|should be/i.test(m)) return { ok: false, code: 'weak_password', message: m };
+            if (/fetch|network|load failed/i.test(m)) return { ok: false, code: 'network' };
+            return { ok: false, code: 'password_failed', message: m };
+        } catch (e) {
+            return { ok: false, code: 'network' };
+        }
+    }
+
     /** 报名窗口：边界日期以 tournament.json 为准，赛季封存 / 关闭由数据库把关。
      *  数据库里 is_open 为 false 时会由 enroll_singles 返回 enroll_closed，
      *  前端这里只看本地赛程配置，不猜服务端状态。 */
@@ -531,6 +574,7 @@ const TT_AUTH = (function () {
     return {
         ready, getSession, restore, register, login, logout, rpc, seasonRpc,
         season, fetchEntries, fetchTeams, fetchSeasonEntries, amIAdmin, fetchAccountMode, markAdmin,
+        updateDisplayName, changePassword,
         usernameToEmail, emailLocalPart, isValidUsername, isEnrollOpen,
         capabilities, invalidateCaps
     };
