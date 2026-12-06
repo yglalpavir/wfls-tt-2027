@@ -45,7 +45,12 @@ const TT_ENROLL = (function () {
         bad_event: '项目类型不正确。',
         not_found: '这条记录已经不在了，刷新一下看看。',
         enroll_closed: '这一届的报名窗口已经关闭。需要补报，请到社团 QQ 群找组委会。',
-        season_closed: '这一届已经封存，名单只读。需要改动请联系组委会。'
+        season_closed: '这一届已经封存，名单只读。需要改动请联系组委会。',
+        bad_contact: '请填一个能联系到你的方式（QQ、微信或邮箱），100 个字符以内。',
+        bad_note: '补充说明最多 300 个字符。',
+        request_sent: '申请已提交。组委会核对后会尽快处理，请留意你留下的联系方式。',
+        request_duplicate: '你已经提交过申请了，组委会会尽快处理；不用重复提交。',
+        reset_failed: '申请没有提交成功，请稍后再试，或直接到社团 QQ 群找组委会。'
     };
 
     function msg(code, extra) {
@@ -110,13 +115,14 @@ const TT_ENROLL = (function () {
             '<div class="tt-tabs" role="tablist">' +
             '<button type="button" class="tt-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>' +
             '<button type="button" class="tt-tab" data-auth-tab="register" role="tab" aria-selected="false">注册</button>' +
+            '<button type="button" class="tt-tab" data-auth-tab="forgot" role="tab" aria-selected="false">找回密码</button>' +
             '</div>' +
             '<div data-auth-pane="login">' +
             '<div class="tt-form-row"><label for="ttLoginUser">用户名</label>' +
             '<input id="ttLoginUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="注册时填的用户名"></div>' +
             '<div class="tt-form-row"><label for="ttLoginPass">密码</label>' +
             '<input id="ttLoginPass" type="password" autocomplete="current-password" placeholder="至少 8 位">' +
-            '<p class="tt-form-hint">忘记密码？到社团 QQ 群（' + escapeHtml(siteConfig().QQ_GROUP) + '）找组委会重置。</p></div>' +
+            '<p class="tt-form-hint">忘记密码？切到「找回密码」提交申请，或到社团 QQ 群（' + escapeHtml(siteConfig().QQ_GROUP) + '）找组委会重置。</p></div>' +
             '<div class="tt-form-actions"><button type="button" class="btn btn-primary btn-sm" id="ttLoginBtn">登录</button></div>' +
             '<div class="tt-form-msg" id="ttLoginMsg" role="status" aria-live="polite"></div>' +
             '</div>' +
@@ -133,6 +139,17 @@ const TT_ENROLL = (function () {
             '</div>' +
             '<div class="tt-form-actions"><button type="button" class="btn btn-primary btn-sm" id="ttRegBtn">注册</button></div>' +
             '<div class="tt-form-msg" id="ttRegMsg" role="status" aria-live="polite"></div>' +
+            '</div>' +
+            '<div data-auth-pane="forgot" hidden>' +
+            '<div class="tt-note-box">忘记密码不用重新注册。填一下用户名和能联系到你的方式，组委会核对后会把密码重置好并联系你。</div>' +
+            '<div class="tt-form-row"><label for="ttForgotUser">用户名</label>' +
+            '<input id="ttForgotUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="注册时填的用户名"></div>' +
+            '<div class="tt-form-row"><label for="ttForgotContact">联系方式</label>' +
+            '<input id="ttForgotContact" type="text" maxlength="100" placeholder="QQ、微信或邮箱，方便组委会找到你"></div>' +
+            '<div class="tt-form-row"><label for="ttForgotNote">补充说明（可选）</label>' +
+            '<textarea id="ttForgotNote" rows="2" maxlength="300" placeholder="例如：记得注册时用的显示名"></textarea></div>' +
+            '<div class="tt-form-actions"><button type="button" class="btn btn-primary btn-sm" id="ttForgotBtn">提交申请</button></div>' +
+            '<div class="tt-form-msg" id="ttForgotMsg" role="status" aria-live="polite"></div>' +
             '</div>';
 
         host.querySelectorAll('[data-auth-tab]').forEach(btn => {
@@ -246,12 +263,92 @@ const TT_ENROLL = (function () {
                 if (regMsg.classList.contains('is-error')) setMsg(regMsg, '');
             });
         });
+
+        const forgotBtn = host.querySelector('#ttForgotBtn');
+        const forgotMsg = host.querySelector('#ttForgotMsg');
+        const forgotUser = host.querySelector('#ttForgotUser');
+        const forgotContact = host.querySelector('#ttForgotContact');
+        const forgotNote = host.querySelector('#ttForgotNote');
+
+        async function doForgot() {
+            if (forgotBtn.disabled) return;
+            const u = forgotUser.value.trim();
+            const c = forgotContact.value.trim();
+            const n = forgotNote.value.trim();
+            if (!TT_AUTH.isValidUsername(u)) {
+                flag(forgotUser, true); setMsg(forgotMsg, msg('bad_username'), 'error'); forgotUser.focus(); return;
+            }
+            if (!c) {
+                flag(forgotContact, true); setMsg(forgotMsg, msg('bad_contact'), 'error'); forgotContact.focus(); return;
+            }
+            if (n.length > 300) {
+                flag(forgotNote, true); setMsg(forgotMsg, msg('bad_note'), 'error'); forgotNote.focus(); return;
+            }
+            flag(forgotUser, false); flag(forgotContact, false); flag(forgotNote, false);
+            setMsg(forgotMsg, '提交中…');
+            busy(forgotBtn, true, '提交中…');
+            let res;
+            try {
+                res = await TT_AUTH.requestPasswordReset(u, c, n);
+            } catch (e) {
+                res = { ok: false, code: 'network' };
+            }
+            busy(forgotBtn, false);
+            if (res.ok) {
+                setMsg(forgotMsg, res.duplicate ? msg('request_duplicate') : msg('request_sent'), 'ok');
+                forgotNote.value = '';
+            } else {
+                const code = res.code === 'schema_outdated' ? 'schema_outdated' : (res.code || 'reset_failed');
+                setMsg(forgotMsg, msg(code, msg('reset_failed')), 'error');
+            }
+        }
+
+        forgotBtn.addEventListener('click', doForgot);
+        [forgotUser, forgotContact, forgotNote].forEach(el => {
+            el.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && el.tagName !== 'TEXTAREA') { e.preventDefault(); doForgot(); }
+            });
+            el.addEventListener('input', () => {
+                flag(el, false);
+                if (forgotMsg.classList.contains('is-error')) setMsg(forgotMsg, '');
+            });
+        });
     }
 
     /* ---------------- 已登录：报名表单与我的报名 ---------------- */
 
     function gradeOptions() {
         return ['高一', '高二', '高三'].map(g => '<option value="' + g + '">' + g + '</option>').join('');
+    }
+
+    function fmtDate(value) {
+        const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(value || ''));
+        return m ? (m[1] + ' 年 ' + Number(m[2]) + ' 月 ' + Number(m[3]) + ' 日') : '';
+    }
+
+    /** 报名窗口提示：不同状态说清楚「为什么现在不能报 / 什么时候能报」 */
+    function enrollNoticeHtml(win, seasonLabel) {
+        const status = win && win.status;
+        if (status === 'open') return '';
+        let title = '', body = '';
+        if (status === 'archived') {
+            title = seasonLabel + ' 名单已归档';
+            body = '这一届已经结束，名单与赛果只作留存展示。要参赛请切到正在报名的届次。';
+        } else if (status === 'upcoming') {
+            title = seasonLabel + ' 报名还未开始';
+            body = (win.opensAt ? '报名将于 ' + fmtDate(win.opensAt) + ' 开放。' : '报名窗口还没开放。') +
+                '开放后回到这个页面即可提交，现在不用填表。';
+        } else if (status === 'closed') {
+            title = seasonLabel + ' 报名已截止';
+            body = '需要补报或更正信息，请在社团 QQ 群（' + escapeHtml(siteConfig().QQ_GROUP) + '）联系组委会代为办理。';
+        } else {
+            title = seasonLabel + ' 报名信息暂时读不到';
+            body = '为避免把报名交到错误的一届，表单先不显示。请刷新页面；仍然看不到就找组委会确认。';
+        }
+        return '<div class="tt-note-box tt-lock-note">' +
+            '<i class="fa-solid fa-lock" aria-hidden="true"></i>' +
+            '<div><strong>' + escapeHtml(title) + '</strong><br>' + body + '</div>' +
+            '</div>';
     }
 
     /**
@@ -277,7 +374,7 @@ const TT_ENROLL = (function () {
             list.map(s => {
                 const on = s.id === cur;
                 const state = s.state || 'active';
-                const badge = state === 'archive' ? '归档' : (state === 'test' ? '联调' : '');
+                const badge = ((typeof ttSeasonStateLabel === 'function') ? ttSeasonStateLabel(state) : '') || s.badge || '';
                 return '<button type="button" class="tt-season-switch-tab' + (on ? ' active' : '') +
                     ' is-' + escapeHtml(state) + '" role="tab" data-enroll-season="' + escapeHtml(s.id) +
                     '" aria-selected="' + (on ? 'true' : 'false') + '">' +
@@ -304,50 +401,46 @@ const TT_ENROLL = (function () {
     }
 
     function renderSignedIn(host, ctx) {
-        const open = TT_AUTH.isEnrollOpen(ctx.seasonMeta);
+        const win = TT_AUTH.enrollWindow(ctx.seasonMeta, ctx.seasonState);
+        const open = win.status === 'open';
         const meta = ctx.seasonMeta || {};
         const seasonLabel = meta.label || ((typeof ttSeasonLabel === 'function') ? ttSeasonLabel(ttCurrentSeason()) : ttCurrentSeason());
         const mine = ctx.myEntries || [];
         const singles = mine.find(e => e.event === 'singles');
         const team = mine.find(e => e.event === 'team');
         const myTeam = ctx.teams.find(t => t.id === (team && team.team_id));
-        const closed = (meta.state === 'archive') || meta.is_archived === true;
-        const lockNote = open ? '' :
-            '<div class="tt-note-box tt-lock-note">' +
-            '<i class="fa-solid fa-lock" aria-hidden="true"></i>' +
-            '<div><strong>' + escapeHtml(seasonLabel) + ' 报名已截止</strong><br>' +
-            (closed
-                ? '这一届的名单已经归档，只作留存展示。要参赛请切到正在进行的届次。'
-                : '需要补报或更正信息，请在社团 QQ 群（' + escapeHtml(siteConfig().QQ_GROUP) + '）联系组委会代为办理。') +
-            '</div>' +
-            '</div>';
+        const lockNote = enrollNoticeHtml(win, seasonLabel);
 
-        host.innerHTML = seasonSwitcherHtml(ctx) + lockNote +
-            '<div class="tt-tabs" role="tablist">' +
-            '<button type="button" class="tt-tab active" data-enroll-tab="singles" role="tab" aria-selected="true">单打</button>' +
-            '<button type="button" class="tt-tab" data-enroll-tab="team" role="tab" aria-selected="false">团体</button>' +
-            '</div>' +
+        let body = '';
+        if (open) {
+            body =
+                '<div class="tt-tabs" role="tablist">' +
+                '<button type="button" class="tt-tab active" data-enroll-tab="singles" role="tab" aria-selected="true">单打</button>' +
+                '<button type="button" class="tt-tab" data-enroll-tab="team" role="tab" aria-selected="false">团体</button>' +
+                '</div>' +
 
-            '<div data-enroll-pane="singles">' +
-            (singles ? renderSinglesDone(singles, open) :
-                (open ? '' :
-                    '<div class="tt-note-box" style="margin-bottom:16px;">现在不是报名时间，下面的表单暂时不能提交。</div>') +
-                '<div class="tt-form-row"><label for="ttRealName">真实姓名</label>' +
-                '<input id="ttRealName" type="text" placeholder="与学籍一致，用于报名表与对阵" autocomplete="off"' +
-                (open ? '' : ' disabled') + '></div>' +
-                '<div class="tt-form-row"><label for="ttGrade">年级</label>' +
-                '<select id="ttGrade"' + (open ? '' : ' disabled') + '>' + gradeOptions() + '</select></div>' +
-                '<div class="tt-form-row"><label for="ttClass">班级</label>' +
-                '<input id="ttClass" type="text" placeholder="例如 高二6班" autocomplete="off"' +
-                (open ? '' : ' disabled') + '></div>' +
-                '<div class="tt-form-actions"><button type="button" class="btn btn-primary btn-sm" id="ttEnrollSingles"' +
-                (open ? '' : ' disabled') + '>提交单打报名</button></div>' +
-                '<div class="tt-form-msg" id="ttSinglesMsg"></div>') +
-            '</div>' +
+                '<div data-enroll-pane="singles">' +
+                (singles ? renderSinglesDone(singles, open) :
+                    '<div class="tt-form-row"><label for="ttRealName">真实姓名</label>' +
+                    '<input id="ttRealName" type="text" placeholder="与学籍一致，用于报名表与对阵" autocomplete="off"></div>' +
+                    '<div class="tt-form-row"><label for="ttGrade">年级</label>' +
+                    '<select id="ttGrade">' + gradeOptions() + '</select></div>' +
+                    '<div class="tt-form-row"><label for="ttClass">班级</label>' +
+                    '<input id="ttClass" type="text" placeholder="例如 高二6班" autocomplete="off"></div>' +
+                    '<div class="tt-form-actions"><button type="button" class="btn btn-primary btn-sm" id="ttEnrollSingles">提交单打报名</button></div>' +
+                    '<div class="tt-form-msg" id="ttSinglesMsg"></div>') +
+                '</div>' +
 
-            '<div data-enroll-pane="team" hidden>' +
-            (team ? renderTeamDone(team, myTeam, ctx, open) : renderTeamJoinForm(open, ctx)) +
-            '</div>';
+                '<div data-enroll-pane="team" hidden>' +
+                (team ? renderTeamDone(team, myTeam, ctx, open) : renderTeamJoinForm(open, ctx)) +
+                '</div>';
+        } else if (singles || team) {
+            // 窗口关闭 / 已归档：只展示本届已有的报名，不放出任何可提交的表单
+            body = (singles ? renderSinglesDone(singles, open) : '') +
+                (team ? renderTeamDone(team, myTeam, ctx, open) : '');
+        }
+
+        host.innerHTML = seasonSwitcherHtml(ctx) + lockNote + body;
 
         host.querySelectorAll('[data-enroll-tab]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -629,6 +722,12 @@ const TT_ENROLL = (function () {
 
         // 赛季清单要先到位：报名写库要带赛季，页面上也要写清「报的是哪一届」
         try { await ttSeasons(); } catch (e) { /* 取不到就用内置清单 */ }
+        // 报名窗口要看 tournament.json 的日期。tournament.js 的加载是异步的；
+        // 这里显式确保本届配置已经就位，避免它还没到就按「没有配置」放出报名表。
+        try {
+            const t = await loadDataFile('tournament.json', { noStore: true });
+            if (t && window.TT && TT.state) TT.state.tournament = t;
+        } catch (e) { /* 取不到就按「报名信息读不到」处理，宁可先挡住表单 */ }
 
         if (!TT_AUTH.ready()) {
             if (host) renderOffline(host);
@@ -729,18 +828,30 @@ const TT_ENROLL = (function () {
             return;
         }
 
-        if (!session) { renderAuth(host); return; }
+        if (!session) {
+            const meta = (typeof ttSeasonMeta === 'function') ? ttSeasonMeta() : {};
+            const win = TT_AUTH.enrollWindow(meta, null);
+            const note = enrollNoticeHtml(win, meta.label || ttSeasonLabel(ttCurrentSeason()));
+            renderAuth(host);
+            if (note) host.insertAdjacentHTML('afterbegin', note);
+            return;
+        }
 
-        let entries = null, teams = null;
+        let entries = null, teams = null, seasonState = null;
         try {
-            [entries, teams] = await Promise.all([TT_AUTH.fetchEntries(), TT_AUTH.fetchTeams()]);
-        } catch (e) { /* 取不到就按空处理，表单仍然可用 */ }
+            [entries, teams, seasonState] = await Promise.all([
+                TT_AUTH.fetchEntries(),
+                TT_AUTH.fetchTeams(),
+                (typeof TT_AUTH.fetchSeasonState === 'function') ? TT_AUTH.fetchSeasonState() : Promise.resolve(null)
+            ]);
+        } catch (e) { /* 取不到就按空处理；报名窗口仍由赛程配置判断 */ }
         const ctx = {
             entries: entries || [],
             teams: teams || [],
             sessionId: session.id,
             myEntries: (entries || []).filter(e => e.user_id === session.id),
             seasonMeta: (typeof ttSeasonMeta === 'function') ? ttSeasonMeta() : null,
+            seasonState: seasonState,
             seasons: (typeof ttSeasons === 'function') ? await ttSeasons() : []
         };
         renderSignedIn(host, ctx);

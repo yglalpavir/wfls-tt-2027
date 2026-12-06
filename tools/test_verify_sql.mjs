@@ -3,9 +3,10 @@
 // 重点：空库上必须返回 MISSING 而不是整条报错——PostgreSQL 在解析阶段就要求引用的表存在，
 //       CASE 分支保护不了子查询，所以 verify.sql 用了 pg_temp 里的动态 SQL 助手。
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
 
-const db = await new PGlite();
+const db = await new PGlite({ extensions: { pgcrypto } });
 const green = s => '\x1b[32m' + s + '\x1b[0m';
 const red = s => '\x1b[31m' + s + '\x1b[0m';
 let fails = 0;
@@ -65,7 +66,7 @@ ok('带赛季的函数 OK', afterMap['带赛季的函数'] === 'OK');
 
 console.log('\n[3] verify.sql 在空库上也必须能跑（它是官方自检脚本）');
 const verifySql = readFileSync(new URL('../supabase/verify.sql', import.meta.url), 'utf8');
-const fresh = new PGlite();
+const fresh = new PGlite({ extensions: { pgcrypto } });
 await fresh.exec(`
     create schema if not exists auth;
     create or replace function auth.uid() returns uuid
@@ -88,7 +89,7 @@ await fresh.close();
 console.log('\n[4] 三个届次都已播种，且 2026 是归档态');
 const seeded = await db.query(`select id, is_open, is_test, is_archived from public.seasons order by id`);
 const byId = Object.fromEntries(seeded.rows.map(r => [r.id, r]));
-ok('2027 存在且报名开放', byId['2027'] && byId['2027'].is_open === true);
+ok('2027 存在且报名尚未开放', byId['2027'] && byId['2027'].is_open === false);
 ok('2026 存在且已归档', byId['2026'] && byId['2026'].is_archived === true && byId['2026'].is_open === false);
 ok('test 存在且标记为测试', byId['test'] && byId['test'].is_test === true);
 

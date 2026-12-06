@@ -956,10 +956,12 @@
 .season-option-badge.is-active { background: rgba(82, 196, 26, 0.14); color: #3f8f14; }
 .season-option-badge.is-archive { background: var(--bg-lighter); color: var(--text-muted); }
 .season-option-badge.is-test { background: rgba(240, 165, 0, 0.16); color: #b57500; }
+.season-option-badge.is-upcoming { background: rgba(24, 144, 255, 0.12); color: #1677ff; }
 .season-option.active .season-option-badge { background: rgba(255, 255, 255, 0.24); color: #fff; }
 .season-option-check { font-size: 0.72rem; opacity: 0.9; }
 .dark-mode .season-option-badge.is-test { color: #fbbf24; }
 .dark-mode .season-option-badge.is-active { color: #6fdc4a; }
+.dark-mode .season-option-badge.is-upcoming { color: #69b1ff; }
 
 /* ---------- 1. 顶栏下拉（桌面常驻） ---------- */
 
@@ -998,6 +1000,7 @@
 }
 .nav-season-btn-badge.is-active { background: rgba(82, 196, 26, 0.14); color: #3f8f14; }
 .nav-season-btn-badge.is-test { background: rgba(240, 165, 0, 0.16); color: #b57500; }
+.nav-season-btn-badge.is-upcoming { background: rgba(24, 144, 255, 0.12); color: #1677ff; }
 .nav-season-caret { font-size: 0.58rem; opacity: 0.65; transition: transform var(--transition-fast); }
 .nav-season.is-open .nav-season-caret { transform: rotate(180deg); }
 
@@ -1190,6 +1193,8 @@
     color: var(--text-muted);
 }
 .tt-season-switch-tab.active em { background: rgba(255, 255, 255, 0.24); color: #fff; }
+.tt-season-switch-tab.is-upcoming em { background: rgba(24, 144, 255, 0.12); color: #1677ff; }
+.tt-season-switch-tab.active.is-upcoming em { background: rgba(255, 255, 255, 0.24); color: #fff; }
 .tt-season-switch-tab.is-switching { opacity: 0.7; pointer-events: none; }
 .tt-season-switch-tab.is-switching::after {
     content: '';
@@ -1422,6 +1427,26 @@
 .tt-admin-chip.is-open { background: rgba(82, 196, 26, 0.14); color: #3f8f14; }
 .dark-mode .tt-admin-chip.is-test { color: #fbbf24; }
 .dark-mode .tt-admin-chip.is-open { color: #6fdc4a; }
+
+/* 找回密码申请卡片 */
+.tt-admin-reset-list { display: flex; flex-direction: column; gap: 12px; padding: 4px; }
+.tt-admin-reset-card {
+    padding: 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-white);
+}
+.tt-admin-reset-card.is-pending { border-left: 4px solid #f0a500; }
+.tt-admin-reset-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+.tt-admin-reset-head strong { font-size: 0.95rem; color: var(--text-primary); }
+.tt-admin-reset-card .tt-admin-actions { flex-wrap: wrap; margin-top: 8px; }
+.tt-admin-reset-card .tt-form-msg { margin-top: 8px; }
 .tt-admin-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .tt-admin-state {
     display: inline-flex;

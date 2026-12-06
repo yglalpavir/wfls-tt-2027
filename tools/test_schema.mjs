@@ -1,9 +1,10 @@
 // 用真实 Postgres（PGlite / WASM）跑 supabase/schema.sql，并模拟 RLS 下的账号流程
 // 用法：node tools/test_schema.mjs
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
 
-const db = await new PGlite();
+const db = await new PGlite({ extensions: { pgcrypto } });
 
 const red = (s) => '\x1b[31m' + s + '\x1b[0m';
 const green = (s) => '\x1b[32m' + s + '\x1b[0m';
@@ -24,7 +25,18 @@ await db.exec(`
         id uuid primary key default gen_random_uuid(),
         email text unique,
         raw_user_meta_data jsonb default '{}'::jsonb,
+        encrypted_password text,
         last_sign_in_at timestamptz default now(),
+        created_at timestamptz default now()
+    );
+    create table if not exists auth.sessions (
+        id uuid primary key default gen_random_uuid(),
+        user_id uuid,
+        created_at timestamptz default now()
+    );
+    create table if not exists auth.refresh_tokens (
+        id bigserial primary key,
+        user_id text,
         created_at timestamptz default now()
     );
     create or replace function auth.uid() returns uuid
@@ -33,6 +45,10 @@ await db.exec(`
     create role authenticated;
     create role service_role;
     grant usage on schema auth to anon, authenticated, service_role;
+    grant usage on schema extensions to anon, authenticated, service_role;
+    grant select on auth.users to authenticated;
+    grant all on auth.sessions, auth.refresh_tokens to anon, authenticated, service_role;
+    grant all on sequence auth.refresh_tokens_id_seq to anon, authenticated, service_role;
     grant usage on schema public to anon, authenticated, service_role;
     create or replace function auth.role() returns text
     language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'anon') $$;
@@ -88,6 +104,8 @@ ok('is_admin 默认 false（无越权）', prof.rows.filter(r => r.is_admin).len
 
 // 把 admin 标记为管理员（真实环境由你在 SQL Editor 手动执行）
 await db.exec(`update public.profiles set is_admin = true where username = 'admin'`);
+// 2027 的种子是「未开始」；要测报名流程，先像组委会在控制台里那样打开它
+await db.exec(`update public.seasons set is_open = true where id = '2027'`);
 
 // ---------- 4. RLS 是否真的拦住直写 ----------
 console.log('\n[4] RLS：anon 直接读写表应当被拦');
@@ -406,6 +424,52 @@ r = await db.query(`select public.committee_update_team($1, null, 'dissolved') a
 ok('管理员解散队伍', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
 ok('解散后队伍成员被撤回',
     (await db.query(`select count(*)::int as n from public.entries where team_id=$1 and status='confirmed'`, [team.team_id])).rows[0].n === 0);
+
+// ---------- 14. 找回密码申请 / 管理员重置 ----------
+console.log('\n[14] 找回密码申请与管理员重置');
+await asAnon();
+r = await db.query(`select public.request_password_reset('alice','QQ 12345','忘了密码') as r`);
+ok('未登录也能提交找回申请', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+r = await db.query(`select public.request_password_reset('alice','QQ 12345','再交一次') as r`);
+ok('10 分钟内重复提交被合并（duplicate）', r.rows[0].r.ok === true && r.rows[0].r.duplicate === true, JSON.stringify(r.rows[0].r));
+r = await db.query(`select public.request_password_reset('alice','','') as r`);
+ok('缺少联系方式被拒（bad_contact）', r.rows[0].r.code === 'bad_contact', JSON.stringify(r.rows[0].r));
+
+await asUser(users.bob);
+r = await db.query(`select public.admin_list_reset_requests() as r`);
+ok('普通账号看不到找回申请（not_admin）', r.rows[0].r.code === 'not_admin', JSON.stringify(r.rows[0].r));
+
+await asUser(users.admin);
+r = await db.query(`select public.admin_list_reset_requests() as r`);
+const reqList = r.rows[0].r.requests || [];
+ok('管理员能看到待处理申请', reqList.length === 1 && reqList[0].status === 'pending', JSON.stringify(reqList));
+ok('申请关联到 alice 的账号', reqList[0] && reqList[0].user_id === users.alice, JSON.stringify(reqList[0]));
+const reqId = reqList[0] && reqList[0].id;
+
+await db.query(`insert into auth.sessions(user_id) values ($1)`, [users.alice]);
+await db.query(`insert into auth.refresh_tokens(user_id) values ($1)`, [users.alice]);
+
+r = await db.query(`select public.admin_reset_password($1,'short',$2) as r`, [users.alice, reqId]);
+ok('过短的临时密码被拒（weak_password）', r.rows[0].r.code === 'weak_password', JSON.stringify(r.rows[0].r));
+
+r = await db.query(`select public.admin_reset_password($1,'TempPass123',$2) as r`, [users.alice, reqId]);
+ok('管理员重置密码成功', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+const hashRow = (await db.query(`select encrypted_password from auth.users where id=$1`, [users.alice])).rows[0];
+ok('密码已写成 bcrypt 哈希', !!hashRow.encrypted_password && hashRow.encrypted_password.startsWith('$2'),
+    String(hashRow.encrypted_password).slice(0, 7));
+ok('临时密码能通过 bcrypt 校验',
+    (await db.query(`select extensions.crypt('TempPass123', $1) = $1 as ok`, [hashRow.encrypted_password])).rows[0].ok === true);
+ok('重置后旧会话被清掉', (await db.query(`select count(*)::int as n from auth.sessions where user_id=$1`, [users.alice])).rows[0].n === 0);
+ok('重置后旧刷新令牌被清掉', (await db.query(`select count(*)::int as n from auth.refresh_tokens where user_id=$1`, [users.alice])).rows[0].n === 0);
+r = await db.query(`select public.admin_list_reset_requests() as r`);
+ok('申请已随重置标记为 handled', r.rows[0].r.requests[0].status === 'handled', JSON.stringify(r.rows[0].r.requests[0]));
+
+r = await db.query(`select public.admin_resolve_reset_request($1,'rejected') as r`, [reqId]);
+ok('管理员可以改判为已拒绝', r.rows[0].r.ok === true, JSON.stringify(r.rows[0].r));
+r = await db.query(`select public.admin_resolve_reset_request($1,'nope') as r`, [reqId]);
+ok('非法处理状态被拒（bad_status）', r.rows[0].r.code === 'bad_status', JSON.stringify(r.rows[0].r));
+r = await db.query(`select public.admin_sign_out_user($1) as r`, ['99999999-9999-9999-9999-999999999999']);
+ok('强制下线不存在的账号被拒（not_found）', r.rows[0].r.code === 'not_found', JSON.stringify(r.rows[0].r));
 
 await asRoot();
 

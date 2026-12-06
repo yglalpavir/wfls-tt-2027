@@ -35,7 +35,7 @@ exception when others then
 end $$;
 
 with expected_tables(name) as (
-    values ('config'), ('profiles'), ('entries'), ('teams'), ('seasons')
+    values ('config'), ('profiles'), ('entries'), ('teams'), ('seasons'), ('password_reset_requests')
 ),
 expected_funcs(name) as (
     values ('enroll_singles'), ('create_team'), ('join_team'), ('complete_team_entry'),
@@ -45,6 +45,8 @@ expected_funcs(name) as (
            ('admin_list_users'), ('admin_set_admin'), ('admin_list_seasons'),
            ('admin_upsert_season'), ('admin_set_active_season'), ('admin_set_account_mode'),
            ('admin_clear_season'), ('update_my_display_name'), ('admin_update_user'),
+           ('request_password_reset'), ('admin_list_reset_requests'), ('admin_reset_password'),
+           ('admin_resolve_reset_request'), ('admin_sign_out_user'),
            ('account_mode'), ('active_season'), ('norm_season'), ('season_is_open'),
            ('season_is_locked'), ('is_admin'), ('handle_new_user'), ('guard_profile_columns')
 ),
@@ -86,15 +88,15 @@ select '开关', 'active_season 已登记',
                 'select 1 from public.seasons s where s.id = ' || quote_literal(coalesce(pg_temp.cfg_value('active_season'), ''))
             ) then 'OK' else 'FAIL' end
 union all
-select '开关', '五张表都已启用 RLS',
+select '开关', '六张表都已启用 RLS',
        -- 只统计「已经存在的」那几张：空库上应当是 MISSING，而不是 FAIL
        case when (select count(*) from pg_class
-                   where relname in ('config','profiles','entries','teams','seasons')
-                     and relnamespace = 'public'::regnamespace) < 5 then 'MISSING'
+                   where relname in ('config','profiles','entries','teams','seasons','password_reset_requests')
+                     and relnamespace = 'public'::regnamespace) < 6 then 'MISSING'
             when (select count(*) from pg_class
-                   where relname in ('config','profiles','entries','teams','seasons')
+                   where relname in ('config','profiles','entries','teams','seasons','password_reset_requests')
                      and relnamespace = 'public'::regnamespace
-                     and relrowsecurity) = 5 then 'OK'
+                     and relrowsecurity) = 6 then 'OK'
             else 'FAIL' end
 union all
 -- 注意：这里用 to_regclass 判空，否则表不存在时整个查询直接报错，
@@ -122,5 +124,10 @@ union all
 select '权限', 'authenticated 不能直接改 is_admin',
        case when to_regclass('public.profiles') is null then 'MISSING'
             when not has_column_privilege('authenticated', 'public.profiles', 'is_admin', 'update') then 'OK'
+            else 'FAIL' end
+union all
+select '权限', 'anon 不能读找回密码申请',
+       case when to_regclass('public.password_reset_requests') is null then 'MISSING'
+            when not has_table_privilege('anon', 'public.password_reset_requests', 'select') then 'OK'
             else 'FAIL' end
 order by 类别, 对象;

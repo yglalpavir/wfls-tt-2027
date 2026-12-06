@@ -86,7 +86,8 @@ python tools/record_result.py <场次号> <胜者> 3-0 --season 2026  # 指定�
 - `public.seasons` 是报名开关的真源：`is_open` 控制能不能报、`is_archived` 封存后整届只读、`is_test` 才允许清空。
   清空只对测试赛季开放（`admin_clear_season` 会返回 `not_test_season`）
 - `admin_list_users` / `admin_list_seasons` / `admin_set_admin` / `admin_upsert_season` / `admin_set_active_season` /
-  `admin_set_account_mode` / `admin_clear_season` 全部先判 `is_admin()`；`admin_set_admin` 额外拒绝「撤销自己」，
+  `admin_set_account_mode` / `admin_clear_season` / `admin_list_reset_requests` / `admin_reset_password` /
+  `admin_resolve_reset_request` / `admin_sign_out_user` 全部先判 `is_admin()`；`admin_set_admin` 额外拒绝「撤销自己」，
   避免把最后一位管理员锁在门外
 - **`profiles` 只授予 `display_name` 列级更新**，且触发器 `guard_profile_columns` 拦 `is_admin` 变更。
   只靠 `using (auth.uid() = id)` 的 RLS 策略挡不住提权——UPDATE 策略的 USING 兼作 WITH CHECK，

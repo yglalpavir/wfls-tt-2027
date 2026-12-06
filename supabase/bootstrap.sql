@@ -18,9 +18,10 @@
 --
 -- 跑完应该看到：Success. No rows returned
 --
--- 它会建好 5 张表（config / seasons / profiles / entries / teams）、
+-- 它会建好 6 张表（config / seasons / profiles / entries / teams / password_reset_requests）、
 -- 20 多个 security definer 函数、RLS 策略、注册触发器，
 -- 并把 data/seasons.json 里的三个届次（2027 / 2026 / test）播种进 seasons 表。
+-- 2027 的种子是「报名未开始」；正式开放前在控制台「赛季」里打开报名即可。
 
 
 -- ============================================================

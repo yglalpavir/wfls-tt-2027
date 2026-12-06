@@ -3,9 +3,10 @@
 // 背景：admin_upsert_season 曾一律要求 4–8 位纯数字 id，
 //       导致控制台里对「测试赛季」开关报名 / 封存直接返回 bad_season。
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
 
-const db = await new PGlite();
+const db = await new PGlite({ extensions: { pgcrypto } });
 const green = s => '\x1b[32m' + s + '\x1b[0m';
 const red = s => '\x1b[31m' + s + '\x1b[0m';
 let fails = 0;

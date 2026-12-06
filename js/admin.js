@@ -38,7 +38,12 @@ const TT_ADMIN = (function () {
         schema_outdated: '线上数据库还没升到这一版，这个操作暂时不能做。到「连接自检」页签看具体缺什么。',
         not_allowed: '当前账号没有权限做这件事。',
         rpc_failed: '操作没有成功，请稍后再试。',
-        empty: '操作没有成功，请稍后再试。'
+        empty: '操作没有成功，请稍后再试。',
+        bad_contact: '联系方式需要 1–100 个字符。',
+        bad_note: '补充说明最多 300 个字符。',
+        password_failed: '密码没有重置成功，请稍后再试。',
+        request_not_found: '这条找回申请已经不在了，刷新一下看看。',
+        reset_done: '临时密码已生成，请让选手登录后立即修改。'
     };
 
     const state = {
@@ -48,6 +53,7 @@ const TT_ADMIN = (function () {
         seasons: [],
         active: '',
         users: [],
+        resetRequests: [],
         accountMode: 'public',
         caps: null,
         filters: {
@@ -169,12 +175,13 @@ const TT_ADMIN = (function () {
 
     async function reload() {
         const season = state.season;
-        const [entries, teams, usersRes, seasonsRes, caps] = await Promise.all([
+        const [entries, teams, usersRes, seasonsRes, caps, resetsRes] = await Promise.all([
             TT_AUTH.fetchSeasonEntries(season),
             TT_AUTH.fetchTeams({ season }),
             callPlain('admin_list_users', {}),
             callPlain('admin_list_seasons', {}),
-            (typeof TT_AUTH.capabilities === 'function') ? TT_AUTH.capabilities() : Promise.resolve(null)
+            (typeof TT_AUTH.capabilities === 'function') ? TT_AUTH.capabilities() : Promise.resolve(null),
+            callPlain('admin_list_reset_requests', { p_limit: 50 })
         ]);
         state.entries = entries || [];
         state.teams = teams || [];
@@ -193,6 +200,7 @@ const TT_ADMIN = (function () {
         }
 
         state.accountMode = await readAccountMode();
+        state.resetRequests = (resetsRes && resetsRes.ok) ? (resetsRes.requests || []) : [];
         state.loaded = true;
 
         renderTopSeason();
@@ -202,6 +210,7 @@ const TT_ADMIN = (function () {
         renderEntries();
         renderTeams();
         renderUsers();
+        renderResetRequests();
         renderSeasons();
         renderAccountMode();
         renderCheckup();
@@ -955,6 +964,42 @@ const TT_ADMIN = (function () {
         return s ? s.slice(0, 16).replace('T', ' ') : '';
     }
 
+    /** 生成一个易读但足够随机的临时密码（去掉 0/O/1/l/I 这类容易抄错的字符） */
+    function tempPassword(len) {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        const n = len || 12;
+        let out = '';
+        try {
+            const buf = new Uint32Array(n);
+            if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+            else for (let i = 0; i < n; i++) buf[i] = Math.floor(Math.random() * 4294967296);
+            for (let i = 0; i < n; i++) out += chars[buf[i] % chars.length];
+        } catch (e) {
+            for (let i = 0; i < n; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return out;
+    }
+
+    async function copyText(text) {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+        } catch (e) { /* 落到 execCommand */ }
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            return ok;
+        } catch (e) { return false; }
+    }
+
     function renderUserSummary() {
         const host = document.getElementById('adminUserSummary');
         if (!host) return;
@@ -967,12 +1012,14 @@ const TT_ADMIN = (function () {
             if (info.captain) captains++;
         });
         const idle = Math.max(total - joined, 0);
+        const resets = state.resetRequests.filter(r => r.status === 'pending').length;
         host.innerHTML = '<div class="tt-admin-metrics">' +
             metric('账号', total, '个') +
             metric('管理员', admins, '人') +
             metric('本届已报名', joined, '人') +
             metric('本届未报名', idle, '人', idle ? '还没报名' : '全员到齐', idle ? 'attention' : '') +
             metric('队长', captains, '人') +
+            metric('待处理找回', resets, '条', resets ? '需要处理' : '没有新申请', resets ? 'attention' : '') +
             '</div>';
     }
 
@@ -1079,11 +1126,135 @@ const TT_ADMIN = (function () {
             });
         });
 
+        host.querySelectorAll('[data-user-reset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-user-reset');
+                const input = host.querySelector('[data-reset-pass="' + id + '"]');
+                const out = host.querySelector('[data-reset-result="' + id + '"]');
+                resetUserPassword(btn, id, input, out);
+            });
+        });
+
+        host.querySelectorAll('[data-copy-pass]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-copy-pass');
+                const input = host.querySelector('[data-reset-pass="' + id + '"]');
+                const out = host.querySelector('[data-reset-result="' + id + '"]');
+                const pass = input ? input.value.trim() : '';
+                if (!pass) { setMsg(out, '先点「重置密码」生成临时密码，或手动填一个。', 'error'); return; }
+                const ok = await copyText(pass);
+                setMsg(out, ok ? '临时密码已复制。' : '复制没有成功，请手动选中复制。', ok ? 'ok' : 'error');
+            });
+        });
+
+        host.querySelectorAll('[data-user-signout]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-user-signout');
+                const out = host.querySelector('[data-reset-result="' + id + '"]');
+                signOutUser(btn, id, out);
+            });
+        });
+
         host.querySelectorAll('[data-user-act]').forEach(btn => {
             const id = btn.getAttribute('data-user');
             const tr = btn.closest('tr');
             const uid = (tr && tr.getAttribute('data-user')) || '';
             btn.addEventListener('click', () => userAction(btn, uid, btn.getAttribute('data-user-act') === 'promote'));
+        });
+    }
+
+    /** 找回密码申请列表 */
+    function renderResetRequests() {
+        const host = document.getElementById('adminResetRequests');
+        const sum = document.getElementById('adminResetSummary');
+        if (!host) return;
+        const list = state.resetRequests || [];
+        const pending = list.filter(r => r.status === 'pending').length;
+        if (sum) {
+            sum.textContent = list.length
+                ? ('共 ' + list.length + ' 条申请，其中 ' + pending + ' 条待处理。')
+                : '还没有找回密码申请。';
+        }
+        if (!list.length) {
+            host.innerHTML = '<div class="tt-empty"><i class="fa-solid fa-key"></i>' +
+                '<p>暂时没有找回密码申请。选手在登录页提交后会出现在这里。</p></div>';
+            return;
+        }
+        host.innerHTML = '<div class="tt-admin-reset-list">' + list.map(r => {
+            const isPending = r.status === 'pending';
+            const statusText = r.status === 'pending' ? '待处理' : (r.status === 'handled' ? '已处理' : '已拒绝');
+            const chip = '<span class="tt-admin-chip ' + (isPending ? 'is-test' : (r.status === 'handled' ? 'is-open' : 'is-locked')) + '">' + statusText + '</span>';
+            const who = r.display_name ? ('<span class="tt-admin-hint">' + escapeHtml(r.display_name) + '</span>') : '';
+            const contactEmail = (r.contact_email && r.contact_email !== r.contact)
+                ? '<span class="tt-admin-hint">注册邮箱：' + escapeHtml(r.contact_email) + '</span>' : '';
+            const actions = isPending
+                ? '<div class="tt-admin-actions">' +
+                  (r.user_id
+                      ? '<button type="button" class="btn btn-primary btn-sm" data-reset-request="' + escapeHtml(r.id) +
+                        '" data-request-user="' + escapeHtml(r.user_id) + '">生成临时密码并重置</button>'
+                      : '<span class="tt-admin-hint">这个用户名没有对应账号，无法直接重置。</span>') +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-resolve-request="' + escapeHtml(r.id) + '" data-resolve-status="handled">标记已处理</button>' +
+                  '<button type="button" class="btn btn-secondary btn-sm is-danger" data-resolve-request="' + escapeHtml(r.id) + '" data-resolve-status="rejected">拒绝</button>' +
+                  '</div>'
+                : '<p class="tt-admin-hint">处理时间：' + escapeHtml(fmtDayTime(r.handled_at) || '—') + '</p>';
+            return '<div class="tt-admin-reset-card' + (isPending ? ' is-pending' : '') + '" data-request-card="' + escapeHtml(r.id) + '">' +
+                '<div class="tt-admin-reset-head"><strong>' + escapeHtml(r.username) + '</strong>' + who + chip + '</div>' +
+                '<p class="tt-admin-hint">联系方式：' + escapeHtml(r.contact) + ' · 提交：' + escapeHtml(fmtDayTime(r.created_at) || '—') +
+                (r.last_sign_in_at ? ' · 最近登录：' + escapeHtml(fmtDayTime(r.last_sign_in_at)) : '') + '</p>' +
+                contactEmail +
+                (r.note ? '<p class="tt-admin-hint">补充说明：' + escapeHtml(r.note) + '</p>' : '') +
+                actions +
+                '<div class="tt-form-msg" data-request-msg="' + escapeHtml(r.id) + '" role="status" aria-live="polite"></div>' +
+                '</div>';
+        }).join('') + '</div>';
+
+        host.querySelectorAll('[data-reset-request]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (btn.disabled) return;
+                const rid = btn.getAttribute('data-reset-request');
+                const uid = btn.getAttribute('data-request-user');
+                const out = host.querySelector('[data-request-msg="' + rid + '"]');
+                if (!confirmTwice(btn, '确认重置？', '再点一次「确认重置」，将为该账号生成临时密码并让旧登录失效。')) return;
+                const pass = tempPassword(12);
+                busy(btn, true, '重置中…');
+                const res = await callPlain('admin_reset_password', {
+                    p_user: uid, p_password: pass, p_request: rid
+                });
+                busy(btn, false);
+                if (!res.ok) { setMsg(out, msg(res.code), 'error'); return; }
+                const req = state.resetRequests.find(r => String(r.id) === String(rid));
+                if (req) req.status = 'handled';
+                setMsg(out, '临时密码：' + pass + '（请让选手登录后立即修改）', 'ok');
+                await copyText(pass);
+                btn.disabled = true;
+                const card = btn.closest('.tt-admin-reset-card');
+                if (card) {
+                    card.classList.remove('is-pending');
+                    const chip = card.querySelector('.tt-admin-chip');
+                    if (chip) { chip.className = 'tt-admin-chip is-open'; chip.textContent = '已处理'; }
+                    card.querySelectorAll('[data-reset-request], [data-resolve-request]').forEach(b => b.remove());
+                }
+                const left = state.resetRequests.filter(r => r.status === 'pending').length;
+                if (sum) sum.textContent = '共 ' + state.resetRequests.length + ' 条申请，其中 ' + left + ' 条待处理。';
+                renderUserSummary();
+            });
+        });
+
+        host.querySelectorAll('[data-resolve-request]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (btn.disabled) return;
+                const rid = btn.getAttribute('data-resolve-request');
+                const status = btn.getAttribute('data-resolve-status');
+                const out = host.querySelector('[data-request-msg="' + rid + '"]');
+                if (status === 'rejected' && !confirmTwice(btn, '确认拒绝？', '再点一次「确认拒绝」，这条申请会标记为已拒绝。')) return;
+                busy(btn, true, '处理中…');
+                const res = await callPlain('admin_resolve_reset_request', {
+                    p_request: rid, p_status: status
+                });
+                busy(btn, false);
+                if (!res.ok) { setMsg(out, msg(res.code), 'error'); return; }
+                await reload();
+            });
         });
     }
 
@@ -1100,6 +1271,7 @@ const TT_ADMIN = (function () {
                 '<span class="tt-admin-hint">' + escapeHtml(fmtDay(e.created_at)) + '</span>' +
                 '</li>').join('') + '</ul>'
             : '<p class="tt-admin-hint">本届还没有报名。</p>';
+        const self = String((TT_AUTH.getSession() || {}).id || '') === String(u.id);
         return '<div class="tt-admin-user-detail-inner">' +
             '<div class="tt-admin-inline-pair">' +
             '<label class="tt-admin-inline-label">显示名' +
@@ -1108,7 +1280,21 @@ const TT_ADMIN = (function () {
             '<button type="button" class="btn btn-secondary btn-sm" data-rename-save="' + escapeHtml(u.id) + '">保存显示名</button>' +
             '</div>' +
             '<p class="tt-admin-hint">最近登录：' + escapeHtml(fmtDayTime(u.last_sign_in_at) || '没有记录') +
-            ' · 累计有效报名 ' + (u.entries || 0) + ' 条</p>' +
+            ' · 累计有效报名 ' + (u.entries || 0) + ' 条' +
+            (u.contact_email ? ' · 联系邮箱：' + escapeHtml(u.contact_email) : '') + '</p>' +
+            '<div class="tt-admin-inline-pair">' +
+            '<label class="tt-admin-inline-label">临时密码' +
+            '<input class="tt-admin-inline" type="text" maxlength="72" autocomplete="new-password" data-reset-pass="' + escapeHtml(u.id) + '" placeholder="留空自动生成（至少 8 位）">' +
+            '</label>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-user-reset="' + escapeHtml(u.id) + '">重置密码</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-copy-pass="' + escapeHtml(u.id) + '">复制</button>' +
+            '</div>' +
+            '<p class="tt-admin-hint">重置后旧登录会失效。把临时密码当面或私聊发给本人，并提醒登录后立即改密码。</p>' +
+            '<div class="tt-form-msg" data-reset-result="' + escapeHtml(u.id) + '" role="status" aria-live="polite"></div>' +
+            '<div class="tt-admin-actions" style="margin-top:8px;">' +
+            '<button type="button" class="btn btn-secondary btn-sm' + (self ? ' is-disabled' : ' is-danger') +
+            '" data-user-signout="' + escapeHtml(u.id) + '"' + (self ? ' disabled title="不能强制自己下线"' : '') + '>强制下线</button>' +
+            '</div>' +
             '<h4 class="tt-admin-user-detail-title">本届报名</h4>' +
             list +
             '</div>';
@@ -1130,6 +1316,41 @@ const TT_ADMIN = (function () {
         if (!res.ok) { setMsg(msg(res.code), 'error'); return; }
         setMsg('显示名已更新。', 'ok');
         await reload();
+    }
+
+    async function resetUserPassword(btn, id, input, out) {
+        if (btn.disabled) return;
+        let pass = input ? input.value.trim() : '';
+        if (pass && (pass.length < 8 || pass.length > 72)) {
+            if (input) { input.classList.add('is-invalid'); input.focus(); }
+            setMsg(out, '密码需要 8–72 位。', 'error');
+            return;
+        }
+        if (!pass) pass = tempPassword(12);
+
+        if (!confirmTwice(btn, '确认重置？',
+            '再点一次「确认重置」。「' + (input ? pass : '') + '」将作为临时密码，该账号会被强制下线。')) return;
+
+        if (input) input.classList.remove('is-invalid');
+        busy(btn, true, '重置中…');
+        const res = await callPlain('admin_reset_password', {
+            p_user: id, p_password: pass, p_request: null
+        });
+        busy(btn, false);
+        if (!res.ok) { setMsg(out, msg(res.code), 'error'); return; }
+        if (input) input.value = pass;
+        setMsg(out, '临时密码：' + pass + '（请让选手登录后立即修改）', 'ok');
+        await copyText(pass);
+    }
+
+    async function signOutUser(btn, id, out) {
+        if (btn.disabled) return;
+        if (!confirmTwice(btn, '确认下线？', '再点一次「确认下线」，该账号在所有设备上的登录都会失效。')) return;
+        busy(btn, true, '下线中…');
+        const res = await callPlain('admin_sign_out_user', { p_user: id });
+        busy(btn, false);
+        if (!res.ok) { setMsg(out, msg(res.code), 'error'); return; }
+        setMsg(out, '已强制下线；对方重新登录即可。', 'ok');
     }
 
     /** 危险操作统一用两步确认：第一次点变文案，5 秒内再点才真的执行 */
@@ -1565,6 +1786,14 @@ const TT_ADMIN = (function () {
 
         const exportBtn = document.getElementById('adminExport');
         if (exportBtn) exportBtn.addEventListener('click', () => exportCsv(exportBtn));
+
+        const resetRefresh = document.getElementById('adminResetRefresh');
+        if (resetRefresh) resetRefresh.addEventListener('click', async () => {
+            if (resetRefresh.disabled) return;
+            busy(resetRefresh, true, '刷新中…');
+            await reload();
+            busy(resetRefresh, false);
+        });
 
         const exportUsersBtn = document.getElementById('adminUserExport');
         if (exportUsersBtn) exportUsersBtn.addEventListener('click', () => exportUsers(exportUsersBtn));

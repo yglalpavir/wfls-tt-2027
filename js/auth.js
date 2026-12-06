@@ -488,6 +488,37 @@ const TT_AUTH = (function () {
             se);
     }
 
+    /** 读某个赛季的报名开关（公开表）；老库没有 seasons 表时返回 null */
+    async function fetchSeasonState(seasonId) {
+        let c = null;
+        try { c = await getClient(); } catch (e) { return null; }
+        if (!c) return null;
+        try {
+            const { data, error } = await c
+                .from('seasons')
+                .select('id,is_open,is_archived,is_test,open_date,close_date')
+                .eq('id', seasonId || season())
+                .limit(1);
+            if (error || !data || !data.length) return null;
+            return data[0];
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /** 提交找回密码申请：不要求登录，由组委会在控制台处理 */
+    async function requestPasswordReset(username, contact, note) {
+        const u = String(username == null ? '' : username).trim();
+        const c = String(contact == null ? '' : contact).trim();
+        const n = String(note == null ? '' : note).trim();
+        if (!isValidUsername(u)) return { ok: false, code: 'bad_username' };
+        if (!c || c.length > 100) return { ok: false, code: 'bad_contact' };
+        if (n.length > 300) return { ok: false, code: 'bad_contact' };
+        return rpc('request_password_reset', {
+            p_username: u, p_contact: c, p_note: n || null
+        });
+    }
+
     /** 管理员：只读探测，不改任何数据；探测结果顺手记进会话，导航入口靠它显示 */
     async function amIAdmin() {
         const res = await rpc('am_i_admin', {});
@@ -559,23 +590,48 @@ const TT_AUTH = (function () {
         }
     }
 
-    /** 报名窗口：边界日期以 tournament.json 为准，赛季封存 / 关闭由数据库把关。
-     *  数据库里 is_open 为 false 时会由 enroll_singles 返回 enroll_closed，
-     *  前端这里只看本地赛程配置，不猜服务端状态。 */
-    function isEnrollOpen(seasonMeta) {
+    /** 报名窗口。
+     *  赛季清单告诉页面「这一届是什么状态」，tournament.json 给出日期边界，
+     *  数据库 seasons 行才是报名开关的真源。任何一份缺失都不能默认「开放」，
+     *  否则配置还没加载完（或往届已归档）时会把报名表放出来。
+     *  status: open | upcoming | closed | archived | unknown */
+    function enrollWindow(seasonMeta, seasonState) {
+        const meta = seasonMeta || {};
+        const db = seasonState || null;
         const t = (window.TT && TT.state && TT.state.tournament) ? TT.state.tournament : null;
-        // 测试赛季：配置里就写着不限时间，别被日期判断挡住
-        if (t && t.test) return true;
-        if (!t || !t.enroll) return true;
+        const test = !!(t && t.test) || !!(db && db.is_test) || meta.state === 'test';
+        const archived = meta.state === 'archive' || meta.is_archived === true || !!(db && db.is_archived);
+        const opensAt = (t && t.enroll && t.enroll.open) || (db && db.open_date) || '';
+        const closesAt = (t && t.enroll && t.enroll.close) || (db && db.close_date) || '';
+        const base = { opensAt: opensAt || '', closesAt: closesAt || '', test: test, archived: archived };
+        if (archived) return Object.assign(base, { status: 'archived' });
+        if (test) return Object.assign(base, { status: 'open' });
+
         const today = todayStr();
-        return today >= t.enroll.open && today <= t.enroll.close;
+        if (opensAt && today < opensAt) return Object.assign(base, { status: 'upcoming' });
+        if (closesAt && today > closesAt) return Object.assign(base, { status: 'closed' });
+        if (db && db.is_open === false) {
+            return Object.assign(base, { status: 'closed' });
+        }
+        if ((opensAt && today >= opensAt) || (closesAt && today <= closesAt)) {
+            return Object.assign(base, { status: 'open' });
+        }
+        if (db && db.is_open === true) return Object.assign(base, { status: 'open' });
+        // 没有赛程配置、也没有赛季行：宁可挡住报名，也不把表单放出去
+        return Object.assign(base, { status: 'unknown' });
+    }
+
+    /** 兼容旧调用点：只有明确开放才算开放 */
+    function isEnrollOpen(seasonMeta, seasonState) {
+        return enrollWindow(seasonMeta, seasonState).status === 'open';
     }
 
     return {
         ready, getSession, restore, register, login, logout, rpc, seasonRpc,
         season, fetchEntries, fetchTeams, fetchSeasonEntries, amIAdmin, fetchAccountMode, markAdmin,
+        fetchSeasonState, requestPasswordReset,
         updateDisplayName, changePassword,
-        usernameToEmail, emailLocalPart, isValidUsername, isEnrollOpen,
+        usernameToEmail, emailLocalPart, isValidUsername, enrollWindow, isEnrollOpen,
         capabilities, invalidateCaps
     };
 })();

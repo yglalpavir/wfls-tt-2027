@@ -145,7 +145,7 @@ const TT_DEFAULT_SEASON = '2027';
 /* 赛季 id 会拼进 URL 与数据库查询，必须白名单化：字母数字与连字符/下划线 */
 const TT_SEASON_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,15}$/;
 const TT_FALLBACK_SEASONS = [
-    { id: '2027', label: '2027 届', badge: '进行中', state: 'active' },
+    { id: '2027', label: '2027 届', badge: '未开始', state: 'upcoming' },
     { id: '2026', label: '2026 届', badge: '归档', state: 'archive' }
 ];
 let _seasonList = null;
@@ -613,7 +613,7 @@ async function initAccountNav() {
      3. 页脚上方       —— 保留原来的胶囊条，补齐当前届次与提示
    只保留一份状态文案与一个跳转函数 ttSetSeason()，三处行为一致。 */
 
-const TT_SEASON_STATE_LABEL = { active: '进行中', archive: '归档', test: '联调' };
+const TT_SEASON_STATE_LABEL = { active: '进行中', upcoming: '未开始', archive: '归档', test: '联调' };
 let _seasonBarWired = false;
 
 function ttSeasonStateLabel(state) {
@@ -734,7 +734,9 @@ async function initSeasonBar() {
             // 当前是哪一届由胶囊高亮 + 勾选表示，提示只说明「切换会怎样」
             hintEl.textContent = curMeta.state === 'archive'
                 ? '这一届已归档，名单与赛果只作留存'
-                : (curMeta.state === 'test' ? '联调用届次，数据可以随时清空' : '切换后全站都看这一届');
+                : (curMeta.state === 'test'
+                    ? '联调用届次，数据可以随时清空'
+                    : (curMeta.state === 'upcoming' ? '这一届还未开始，报名窗口开放后即可报名' : '切换后全站都看这一届'));
         }
         if (tabs) {
             tabs.innerHTML = list.map(s => ttSeasonButtonHtml(s, cur, 'season-tab')).join('');

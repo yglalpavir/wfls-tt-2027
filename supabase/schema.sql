@@ -11,6 +11,12 @@
 
 -- ---------- 基础表 ----------
 
+-- 找回密码要用 bcrypt。Supabase 默认把 pgcrypto 装在 extensions schema；
+-- 本地测试库（PGlite）可能装在 public，所以函数里用不带 schema 的 crypt()，
+-- 并把 search_path 设为 public, extensions 两处都能解析。
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
 -- 注意：邀请码用 gen_random_uuid()（PostgreSQL 13+ 内置），不用 pgcrypto 的
 -- gen_random_bytes()——后者在 set search_path = public 的函数里解析不到外网函数，
 -- 会导致 create_team 直接报 "function gen_random_bytes(integer) does not exist"。
@@ -44,11 +50,11 @@ create table if not exists public.seasons (
 -- 播种：必须和 data/seasons.json 对齐，否则控制台里会少届次
 -- （2026 归档、test 联调）。全部 on conflict do nothing：
 -- 重跑脚本只会补缺的行，绝不覆盖组委会已经改过的开关。
-insert into public.seasons(id, name, is_open, is_test, is_archived, note)
+insert into public.seasons(id, name, open_date, close_date, is_open, is_test, is_archived, note)
 values
-    ('2027', '2027 届校锦标赛', true,  false, false, null),
-    ('2026', '2026 届校锦标赛', false, false, true,  '已归档，名单与赛果只作留存'),
-    ('test', '测试赛季',        true,  true,  false, '联调用，数据可以随时清空')
+    ('2027', '2027 届校锦标赛', '2027-02-22', '2027-03-05', false, false, false, '筹备中，报名尚未开始'),
+    ('2026', '2026 届校锦标赛', '2026-03-02', '2026-03-13', false, false, true,  '已归档，名单与赛果只作留存'),
+    ('test', '测试赛季',        null,         null,         true,  true,  false, '联调用，数据可以随时清空')
 on conflict (id) do nothing;
 
 create table if not exists public.profiles (
@@ -107,6 +113,23 @@ create index if not exists entries_event_idx on public.entries(season, event, st
 create index if not exists entries_team_idx on public.entries(team_id);
 create index if not exists entries_user_idx on public.entries(user_id);
 create index if not exists entries_name_idx on public.entries(season, real_name, grade, class_name);
+
+-- 找回密码申请：访客提交，只有管理员能看与处理。
+-- 不授予 anon/authenticated 任何表权限；读写都走 security definer 函数。
+create table if not exists public.password_reset_requests (
+    id          uuid primary key default gen_random_uuid(),
+    username    text not null check (char_length(username) between 2 and 24),
+    contact     text not null check (char_length(contact) between 1 and 100),
+    note        text check (note is null or char_length(note) <= 300),
+    status      text not null default 'pending' check (status in ('pending', 'handled', 'rejected')),
+    user_id     uuid references public.profiles(id) on delete set null,
+    created_at  timestamptz not null default now(),
+    handled_at  timestamptz,
+    handled_by  uuid
+);
+
+create index if not exists password_reset_requests_status_idx
+    on public.password_reset_requests(status, created_at desc);
 
 -- ---------- 辅助函数 ----------
 
@@ -573,6 +596,8 @@ language sql stable security definer set search_path = public as $$
                        'created_at', p.created_at,
                        'last_sign_in_at', (select to_jsonb(u) ->> 'last_sign_in_at'
                                              from auth.users u where u.id = p.id),
+                       'contact_email', (select to_jsonb(u) -> 'raw_user_meta_data' ->> 'contact_email'
+                                           from auth.users u where u.id = p.id),
                        'entries', (select count(*) from public.entries e
                                     where e.user_id = p.id and e.status = 'confirmed')
                    ) as row
@@ -645,6 +670,160 @@ begin
            set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb)
                                     || jsonb_build_object('display_name', v_name)
          where id = p_user;
+    exception when others then null;
+    end;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 找回密码申请：不需要登录；同一用户名 10 分钟内只记一条，避免误点重复提交。
+-- 不返回「这个账号存不存在」，只确认申请已收到。
+create or replace function public.request_password_reset(
+    p_username text, p_contact text, p_note text default null
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+    v_name text := trim(coalesce(p_username, ''));
+    v_contact text := trim(coalesce(p_contact, ''));
+    v_note text := nullif(trim(coalesce(p_note, '')), '');
+    v_uid uuid;
+begin
+    if char_length(v_name) < 2 or char_length(v_name) > 24 then
+        return jsonb_build_object('ok', false, 'code', 'bad_username');
+    end if;
+    if char_length(v_contact) < 1 or char_length(v_contact) > 100 then
+        return jsonb_build_object('ok', false, 'code', 'bad_contact');
+    end if;
+    if v_note is not null and char_length(v_note) > 300 then
+        return jsonb_build_object('ok', false, 'code', 'bad_note');
+    end if;
+
+    select id into v_uid from public.profiles
+     where lower(username) = lower(v_name) limit 1;
+
+    if exists (
+        select 1 from public.password_reset_requests
+         where lower(username) = lower(v_name)
+           and status = 'pending'
+           and created_at > now() - interval '10 minutes'
+    ) then
+        return jsonb_build_object('ok', true, 'duplicate', true);
+    end if;
+
+    insert into public.password_reset_requests(username, contact, note, user_id)
+    values (v_name, v_contact, v_note, v_uid);
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 管理员：找回密码申请列表（待处理优先）
+create or replace function public.admin_list_reset_requests(p_limit integer default 50) returns jsonb
+language sql stable security definer set search_path = public as $$
+    select case when not public.is_admin() then jsonb_build_object('ok', false, 'code', 'not_admin')
+    else jsonb_build_object('ok', true, 'requests', coalesce((
+        select jsonb_agg(row order by (row->>'status' = 'pending') desc, row->>'created_at' desc)
+          from (
+            select jsonb_build_object(
+                       'id', r.id,
+                       'username', r.username,
+                       'contact', r.contact,
+                       'note', r.note,
+                       'status', r.status,
+                       'user_id', r.user_id,
+                       'created_at', r.created_at,
+                       'handled_at', r.handled_at,
+                       'display_name', p.display_name,
+                       'last_sign_in_at', (select to_jsonb(u) ->> 'last_sign_in_at'
+                                             from auth.users u where u.id = r.user_id),
+                       'contact_email', (select to_jsonb(u) -> 'raw_user_meta_data' ->> 'contact_email'
+                                           from auth.users u where u.id = r.user_id)
+                   ) as row
+              from public.password_reset_requests r
+              left join public.profiles p on p.id = r.user_id
+             order by (r.status = 'pending') desc, r.created_at desc
+             limit greatest(1, least(coalesce(p_limit, 50), 200))
+          ) s
+    ), '[]'::jsonb)) end;
+$$;
+
+-- 管理员：帮选手设置临时密码，并可选地把对应申请标记为已处理。
+-- 改的是 auth.users.encrypted_password（bcrypt），与 Supabase Auth 登录校验一致。
+create or replace function public.admin_reset_password(
+    p_user uuid, p_password text, p_request uuid default null
+) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+    v_pass text := coalesce(p_password, '');
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if p_user is null or not exists (select 1 from public.profiles where id = p_user) then
+        return jsonb_build_object('ok', false, 'code', 'not_found');
+    end if;
+    if char_length(v_pass) < 8 or char_length(v_pass) > 72 then
+        return jsonb_build_object('ok', false, 'code', 'weak_password');
+    end if;
+    if p_request is not null and not exists (
+        select 1 from public.password_reset_requests where id = p_request
+    ) then
+        return jsonb_build_object('ok', false, 'code', 'request_not_found');
+    end if;
+
+    begin
+        update auth.users
+           set encrypted_password = crypt(v_pass, gen_salt('bf', 10))
+         where id = p_user;
+        if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+    exception when others then
+        return jsonb_build_object('ok', false, 'code', 'password_failed');
+    end;
+
+    -- 旧会话一并失效，避免临时密码发出去后旧设备还挂着登录态
+    begin
+        delete from auth.sessions where user_id::text = p_user::text;
+    exception when others then null;
+    end;
+    begin
+        delete from auth.refresh_tokens where user_id::text = p_user::text;
+    exception when others then null;
+    end;
+
+    if p_request is not null then
+        update public.password_reset_requests
+           set status = 'handled', handled_at = now(), handled_by = auth.uid()
+         where id = p_request;
+    end if;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 管理员：把申请标记为已处理 / 已拒绝（不重置密码时用）
+create or replace function public.admin_resolve_reset_request(
+    p_request uuid, p_status text default 'handled'
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if p_status not in ('handled', 'rejected') then
+        return jsonb_build_object('ok', false, 'code', 'bad_status');
+    end if;
+    update public.password_reset_requests
+       set status = p_status, handled_at = now(), handled_by = auth.uid()
+     where id = p_request;
+    if not found then return jsonb_build_object('ok', false, 'code', 'request_not_found'); end if;
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- 管理员：强制某个账号下线（不修改密码）
+create or replace function public.admin_sign_out_user(p_user uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+    if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+    if p_user is null or not exists (select 1 from public.profiles where id = p_user) then
+        return jsonb_build_object('ok', false, 'code', 'not_found');
+    end if;
+    begin
+        delete from auth.sessions where user_id::text = p_user::text;
+    exception when others then null;
+    end;
+    begin
+        delete from auth.refresh_tokens where user_id::text = p_user::text;
     exception when others then null;
     end;
     return jsonb_build_object('ok', true);
@@ -774,6 +953,8 @@ revoke insert, update, delete on public.config, public.entries, public.teams, pu
 revoke insert, delete on public.profiles from anon, authenticated;
 revoke update on public.profiles from anon, authenticated;
 grant update (display_name) on public.profiles to authenticated;
+-- 找回密码申请只走函数，表本身对前台完全关闭
+revoke all on public.password_reset_requests from anon, authenticated;
 
 -- ---------- RLS ----------
 
@@ -782,6 +963,7 @@ alter table public.profiles enable row level security;
 alter table public.entries  enable row level security;
 alter table public.teams    enable row level security;
 alter table public.seasons  enable row level security;
+alter table public.password_reset_requests enable row level security;
 
 -- config：只读（account_mode / active_season 对前台可见）
 drop policy if exists config_read on public.config;
@@ -835,3 +1017,8 @@ grant execute on function public.admin_upsert_season(text, text, date, date, boo
 grant execute on function public.admin_set_active_season(text) to authenticated;
 grant execute on function public.admin_set_account_mode(text) to authenticated;
 grant execute on function public.admin_clear_season(text) to authenticated;
+grant execute on function public.request_password_reset(text, text, text) to anon, authenticated;
+grant execute on function public.admin_list_reset_requests(integer) to authenticated;
+grant execute on function public.admin_reset_password(uuid, text, uuid) to authenticated;
+grant execute on function public.admin_resolve_reset_request(uuid, text) to authenticated;
+grant execute on function public.admin_sign_out_user(uuid) to authenticated;

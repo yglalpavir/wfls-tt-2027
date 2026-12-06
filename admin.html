@@ -207,6 +207,20 @@
                             </div>
 
                             <div class="tt-block">
+                                <div class="tt-block-head">
+                                    <h2>找回密码申请</h2>
+                                    <p>选手在登录页提交的申请会出现在这里。核对身份后可以生成临时密码，该账号的旧登录会同时失效。</p>
+                                </div>
+                                <div class="tt-admin-toolbar">
+                                    <span class="tt-admin-hint" id="adminResetSummary">正在读取申请…</span>
+                                    <button type="button" class="btn btn-secondary" id="adminResetRefresh">
+                                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> 刷新申请
+                                    </button>
+                                </div>
+                                <div class="tt-panel glass-card"><div id="adminResetRequests"></div></div>
+                            </div>
+
+                            <div class="tt-block">
                                 <div class="tt-block-head"><h2>报名校验强度</h2><p>对外版一人一号；内测版方便一个人开多个号走流程</p></div>
                                 <div class="tt-admin-choice" id="adminAccountMode" role="radiogroup" aria-label="报名校验强度"></div>
                             </div>

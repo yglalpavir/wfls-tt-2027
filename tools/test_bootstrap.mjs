@@ -2,9 +2,10 @@
 // 用法：node tools/test_bootstrap.mjs
 // 重点：脚本跑完 seasons 表必须已经和 data/seasons.json 对齐（否则控制台里会少届次）
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
 
-const db = await new PGlite();
+const db = await new PGlite({ extensions: { pgcrypto } });
 const green = s => '\x1b[32m' + s + '\x1b[0m';
 const red = s => '\x1b[31m' + s + '\x1b[0m';
 let fails = 0;

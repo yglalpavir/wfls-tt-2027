@@ -87,10 +87,10 @@ Supabase 默认开启 **Confirm email**：注册后必须点邮件里的链接�
 
 | 类别 | 检查什么 |
 |---|---|
-| 表 | `config` / `profiles` / `seasons` / `entries` / `teams` 都存在 |
-| 函数 | 28 个函数（含注册触发器、赛季开关、`committee_*` / `admin_*`）都在 |
+| 表 | `config` / `profiles` / `seasons` / `entries` / `teams` / `password_reset_requests` 都存在 |
+| 函数 | 报名、组队、赛季、账号与找回密码相关函数（含注册触发器）都在 |
 | 策略 | 6 条 RLS 策略都在 |
-| 开关 | `account_mode = public`、`active_season` 已登记、五张表都已启用 RLS |
+| 开关 | `account_mode = public`、`active_season` 已登记、六张表都已启用 RLS |
 | 权限 | anon 能读报名表、**不能**写；authenticated 也只能走函数写，且改不了 `is_admin` |
 
 出现 `MISSING` 说明 `schema.sql` 没粘全（最常见是只复制了一部分）；出现 `FAIL` 说明权限没按预期落下。
@@ -105,8 +105,9 @@ Supabase 默认开启 **Confirm email**：注册后必须点邮件里的链接�
 | `seasons` | 赛季（届次）开关：`is_open` 报名开放、`is_archived` 封存只读、`is_test` 允许清空 |
 | `entries` | 报名记录（赛季、单打 / 团体，真名+年级+班级+所属队伍） |
 | `teams` | 队伍（赛季、队名、队长、6 位邀请码） |
+| `password_reset_requests` | 找回密码申请（联系方式、备注、处理状态；表本身不开放给前台） |
 | 9 个报名 / 组队函数 | 报名、建队、入队、退队、移除成员、撤回、查权限 |
-| 10 个组委会函数（`committee_*` / `admin_*`） | 代报、更正、恢复、队伍维护、账号授权、赛季管理 |
+| 组委会与账号管理函数（`committee_*` / `admin_*`） | 代报、更正、恢复、队伍维护、账号授权、重置密码、强制下线、赛季管理 |
 | RLS 策略 + 列级授权 | 表只开放 `select`，所有写操作必须走函数 |
 | 注册触发器 | 新账号自动建 `profiles` 行 |
 

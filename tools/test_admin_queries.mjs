@@ -1,9 +1,10 @@
 // 验证 supabase/admin-queries.sql 里每条语句都能在真实 Postgres 上跑通
 // 用法：node tools/_test_admin_queries.mjs
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
 
-const db = await new PGlite();
+const db = await new PGlite({ extensions: { pgcrypto } });
 
 await db.exec(`
     create schema if not exists auth;
