@@ -66,9 +66,17 @@ python tools/record_result.py <场次号> <胜者> 3-0 --season 2026  # 指定�
 
 ## 账号（Supabase）
 
-- `supabase/schema.sql` 是唯一建表入口；改完**必须**用真实 Postgres 验一遍：
-  `node tools/test_schema.mjs`（68 项，含 RLS、跨赛季隔离、赛季管理与提权攻击）、`node tools/test_admin_queries.mjs`；
+- `supabase/schema.sql` 是唯一建表入口；改完**必须**用真实 Postgres 验一遍（五个脚本都要绿）：
+  `node tools/test_schema.mjs`（68 项，含 RLS、跨赛季隔离、赛季管理与提权攻击）、`node tools/test_admin_queries.mjs`、
+  `node tools/test_bootstrap.mjs`（首次接入：种子届次 + 第一个管理员）、
+  `node tools/test_season_switch.mjs`（控制台对 test 这类非纯数字 id 开关报名 / 封存）、
+  `node tools/test_verify_sql.mjs`（verify.sql 在空库上必须返回 MISSING 而不是报错）；
   `supabase/verify.sql` 也要能全绿（表 / 函数 / 策略 / 权限四类）
+- **`verify.sql` 里不能直接子查询业务表**：PostgreSQL 在解析阶段就要求引用的表存在，
+  `case when to_regclass(...) is null then 'MISSING' else (select … from public.config) end` 保护不了子查询，
+  表不在时整条语句直接报错，一行都看不到。它在 `pg_temp` 里用 `cfg_value()` / `safe_exists()` 两个动态 SQL 助手绕过。
+- `supabase/bootstrap.sql` 是给组委会看的「三段式」操作单（建表 → 设管理员 → 自检），
+  只放可照抄的语句与解释，不放业务逻辑；改它要同步跑 `test_verify_sql.mjs`
 - **脚本自带表级授权，不要依赖 Supabase 建项目时的「Expose new tables to the Data API」开关**：
   那项关着时新表不会授权给 anon/authenticated，报名表会 `permission denied`。
   脚本只 `grant select`，并 `revoke` 所有写权限——写操作只能走 `security definer` 函数。

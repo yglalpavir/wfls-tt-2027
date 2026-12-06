@@ -1,7 +1,38 @@
 -- ========================================
 -- 建表后自检（在 Supabase SQL Editor 里执行）
 -- 全部应当返回 OK；出现 MISSING / FAIL 就说明 schema.sql 没跑完整。
+-- 表还没建时也能安全跑：只会返回 MISSING，不会整条报错。
 -- ========================================
+
+-- 小工具：安全读取 config 里的一个键。
+--
+-- 为什么需要它：PostgreSQL 在**解析阶段**就要求语句里引用的表存在，
+-- `case when to_regclass('public.config') is null then ... else (select … from public.config) end`
+-- 保护不了子查询——表不在时整条语句直接报错，一行都看不到，
+-- 就失去了「告诉你缺什么」的意义。plpgsql 的 EXECUTE 是运行期解析，配合 exception 才真能兜住。
+-- 放在 pg_temp 里，只在本会话有效，不污染 public schema。
+create or replace function pg_temp.cfg_value(p_key text) returns text
+language plpgsql as $$
+declare
+    v text;
+begin
+    execute 'select value #>> ''{}'' from public.config where key = $1' into v using p_key;
+    return v;
+exception when others then
+    return null;
+end $$;
+
+-- 同理：safe_exists() 在运行期才拼 SQL，表不存在时返回 false 而不是让整条查询炸掉。
+create or replace function pg_temp.safe_exists(p_sql text) returns boolean
+language plpgsql as $$
+declare
+    v boolean;
+begin
+    execute 'select exists (' || p_sql || ')' into v;
+    return v;
+exception when others then
+    return false;
+end $$;
 
 with expected_tables(name) as (
     values ('config'), ('profiles'), ('entries'), ('teams'), ('seasons')
@@ -43,21 +74,28 @@ select '策略', po.name,
         and pol.policyname = po.name
  group by po.name
 union all
+-- 下面两行走 pg_temp.cfg_value()：表不存在时返回 null，而不是整条语句报错。
 select '开关', 'account_mode = public',
-       case when (select value #>> '{}' from public.config where key = 'account_mode') = 'public'
-            then 'OK' else 'CHECK' end
+       case when to_regclass('public.config') is null then 'MISSING'
+            when pg_temp.cfg_value('account_mode') = 'public' then 'OK'
+            else 'CHECK' end
 union all
 select '开关', 'active_season 已登记',
-       case when exists (select 1 from public.seasons s
-                          where s.id = (select value #>> '{}' from public.config where key = 'active_season'))
-            then 'OK' else 'FAIL' end
+       case when to_regclass('public.config') is null or to_regclass('public.seasons') is null then 'MISSING'
+            when pg_temp.safe_exists(
+                'select 1 from public.seasons s where s.id = ' || quote_literal(coalesce(pg_temp.cfg_value('active_season'), ''))
+            ) then 'OK' else 'FAIL' end
 union all
 select '开关', '五张表都已启用 RLS',
+       -- 只统计「已经存在的」那几张：空库上应当是 MISSING，而不是 FAIL
        case when (select count(*) from pg_class
                    where relname in ('config','profiles','entries','teams','seasons')
+                     and relnamespace = 'public'::regnamespace) < 5 then 'MISSING'
+            when (select count(*) from pg_class
+                   where relname in ('config','profiles','entries','teams','seasons')
                      and relnamespace = 'public'::regnamespace
-                     and relrowsecurity) = 5
-            then 'OK' else 'FAIL' end
+                     and relrowsecurity) = 5 then 'OK'
+            else 'FAIL' end
 union all
 -- 注意：这里用 to_regclass 判空，否则表不存在时整个查询直接报错，
 -- 就看不到「缺的是哪张表」了。

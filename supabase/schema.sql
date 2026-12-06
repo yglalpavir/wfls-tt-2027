@@ -41,8 +41,14 @@ create table if not exists public.seasons (
     created_at  timestamptz not null default now()
 );
 
-insert into public.seasons(id, name, is_open, is_test, is_archived)
-values ('2027', '2027 届校锦标赛', true, false, false)
+-- 播种：必须和 data/seasons.json 对齐，否则控制台里会少届次
+-- （2026 归档、test 联调）。全部 on conflict do nothing：
+-- 重跑脚本只会补缺的行，绝不覆盖组委会已经改过的开关。
+insert into public.seasons(id, name, is_open, is_test, is_archived, note)
+values
+    ('2027', '2027 届校锦标赛', true,  false, false, null),
+    ('2026', '2026 届校锦标赛', false, false, true,  '已归档，名单与赛果只作留存'),
+    ('test', '测试赛季',        true,  true,  false, '联调用，数据可以随时清空')
 on conflict (id) do nothing;
 
 create table if not exists public.profiles (
@@ -586,6 +592,10 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- 新增 / 修改赛季（控制台里建测试赛季就靠它）
+-- 校验规则分两种：
+--   * 已存在的赛季（含 test 这种非纯数字 id）→ 允许更新开关，id 只要合法字符就放行；
+--   * 新建赛季 → 要求 4–8 位数字，方便和届次对上。
+-- 早先一律要求纯数字，导致控制台里对「测试赛季」开关报名/封存直接返回 bad_season。
 create or replace function public.admin_upsert_season(
     p_id text, p_name text, p_open_date date default null, p_close_date date default null,
     p_is_open boolean default false, p_is_test boolean default false,
@@ -594,9 +604,16 @@ create or replace function public.admin_upsert_season(
 language plpgsql security definer set search_path = public as $$
 declare
     v_id text := trim(coalesce(p_id, ''));
+    v_exists boolean;
 begin
     if not public.is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
-    if v_id !~ '^[0-9]{4,8}$' then return jsonb_build_object('ok', false, 'code', 'bad_season'); end if;
+    if v_id !~ '^[A-Za-z0-9][A-Za-z0-9_-]{1,15}$' then
+        return jsonb_build_object('ok', false, 'code', 'bad_season');
+    end if;
+    select exists (select 1 from public.seasons where id = v_id) into v_exists;
+    if not v_exists and v_id !~ '^[0-9]{4,8}$' then
+        return jsonb_build_object('ok', false, 'code', 'bad_season');
+    end if;
     if p_open_date is not null and p_close_date is not null and p_open_date > p_close_date then
         return jsonb_build_object('ok', false, 'code', 'bad_window');
     end if;

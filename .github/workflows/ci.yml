@@ -57,3 +57,6 @@ jobs:
         run: |
           node tools/test_schema.mjs
           node tools/test_admin_queries.mjs
+          node tools/test_bootstrap.mjs
+          node tools/test_season_switch.mjs
+          node tools/test_verify_sql.mjs
